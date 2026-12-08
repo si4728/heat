@@ -50,7 +50,7 @@ SELECT
       THEN r.minimum_wall_thickness_mm + r.wall_loss_depth_mm
     END AS calculated_nominal_thickness_mm
 FROM iris_tube_result r
-JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
 JOIN inspection_campaign c ON c.campaign_id = i.campaign_id
 JOIN process_unit u ON u.unit_id = c.unit_id
 JOIN plant p ON p.plant_id = u.plant_id

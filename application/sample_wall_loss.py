@@ -8,20 +8,22 @@ from ..domain.tube_status import normalize_tube_status
 
 
 def build_sample_estimate(result_rows, tubes_by_id, equipment, master_spec, *, threshold_percent,
-                          inspections=None, as_of=None, limit_percent=20):
+                          inspections=None, as_of=None, limit_percent=20, replacement=None):
     cohorts = {}
     if inspections is not None:
         for inspection in inspections:
             measured = inspection.inspection_date or inspection.report_date
             if (not exclusion_reason(inspection, as_of=as_of) and measured is not None
-                    and is_current_installation_inspection(measured, equipment.install_date)):
+                    and is_current_installation_inspection(measured, equipment.install_date)
+                    and (not replacement or is_current_installation_inspection(inspection.inspection_date, replacement))):
                 cohorts[inspection.iris_inspection_id] = [inspection, {}]
     for result, inspection in result_rows:
         measured = inspection.inspection_date or inspection.report_date
         tube = tubes_by_id.get(result.tube_id)
         if (tube is None or measured is None or exclusion_reason(inspection, as_of=as_of)
                 or (inspections is not None and inspection.iris_inspection_id not in cohorts)
-                or not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at)):
+                or not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at)
+                or replacement and not is_current_installation_inspection(inspection.inspection_date, replacement)):
             continue
         cohorts.setdefault(inspection.iris_inspection_id, [inspection, {}])[1][result.tube_id] = result
     total = int(master_spec.tube_count) if master_spec and master_spec.tube_count else None
@@ -38,8 +40,8 @@ def build_sample_estimate(result_rows, tubes_by_id, equipment, master_spec, *, t
     installed_dates = set()
     for result in valid:
         installed = current_installation_date(equipment.install_date,
-            tubes_by_id[result.tube_id].installed_at, inspection.installation_or_replacement_date)
-        if inspection.installation_or_replacement_year is not None and inspection.installation_or_replacement_date_precision == 'YEAR':
+            tubes_by_id[result.tube_id].installed_at, replacement or inspection.installation_or_replacement_date)
+        if not replacement and inspection.installation_or_replacement_year is not None and inspection.installation_or_replacement_date_precision == 'YEAR':
             installed = current_installation_date(installed, date(inspection.installation_or_replacement_year, 7, 1))
         installed_dates.add(installed)
     ambiguous = sum((i.inspection_date or i.report_date) == measured for i, _ in cohorts.values()) > 1
@@ -66,7 +68,7 @@ def build_sample_estimate(result_rows, tubes_by_id, equipment, master_spec, *, t
             if (i.inspection_date or i.report_date) == measured],
         measurement_date=latest_date.isoformat(),
         installation_date=installed.isoformat() if installed else None,
-        installation_precision=inspection.installation_or_replacement_date_precision or 'DAY',
+        installation_precision='DAY' if replacement else inspection.installation_or_replacement_date_precision or 'DAY',
         reported_total_tube_count=reported,
         population_count_mismatch=bool(total and reported and total != reported),
         threshold_percent=threshold_percent, total_count_source='CURRENT_SPECIFICATION')

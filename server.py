@@ -1,8 +1,8 @@
 from __future__ import annotations
 import argparse
 import json
-import os
 import socket
+import subprocess
 import sys
 from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
@@ -10,7 +10,9 @@ from urllib.request import Request, build_opener, ProxyHandler
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 from iris2.app import create_app
-from iris2.hx_configuration import SECURITY_TRUSTED_PROXY
+from iris2.hx_configuration import (
+    SECURITY_TRUSTED_PROXY, SERVER_HEALTH_CHECK, SERVER_HOST, SERVER_PORT, SERVER_USAGE_MONITOR,
+)
 
 
 def proxy_options(address):
@@ -53,15 +55,22 @@ def existing_iris2_url(host, port):
 
 def main():
     parser = argparse.ArgumentParser(description="IRIS2 independent MariaDB development server")
-    parser.add_argument("--host", default=os.environ.get("IRIS2_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.environ.get("IRIS2_PORT", "4824")))
-    parser.add_argument("--health-check", action="store_true")
+    parser.add_argument("--host", default=SERVER_HOST)
+    parser.add_argument("--port", type=int, default=SERVER_PORT)
+    parser.add_argument("--health-check", action=argparse.BooleanOptionalAction, default=SERVER_HEALTH_CHECK)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--start-mariadb", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--usage-monitor", choices=("on", "off"),
+                        default="on" if SERVER_USAGE_MONITOR else "off",
+                        help="override [server] usage_monitor for this launch")
     args = parser.parse_args()
     if args.port == 4823:
         parser.error("Port 4823 is reserved for iris; choose a separate port")
-    app = create_app()
+    if not 1 <= args.port <= 65535:
+        parser.error("Port must be between 1 and 65535")
+    app_config = {"CONSOLE_USAGE_MONITOR": args.usage_monitor == "on"}
     if args.health_check:
+        app = create_app(app_config, initialize_database=False)
         response = app.test_client().get("/api/health")
         print(response.get_json())
         return 0 if response.status_code == 200 else 1
@@ -78,8 +87,17 @@ def main():
             return 0
         parser.error('The requested address/port is in use by another service or unavailable. Check the port before retrying; no process was stopped.')
     try:
+        if args.start_mariadb:
+            startup = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                                      "-File", str(ROOT / "start_mariadb.ps1")], cwd=ROOT)
+            if startup.returncode:
+                print("IRIS2 MariaDB could not start. Check logs/mariadb-error.log.", file=sys.stderr)
+                return 1
+        app = create_app(app_config)
         start_backup_scheduler(ROOT, DB_PATH)
-        print(f"IRIS2 MariaDB: http://{args.host}:{args.port}", flush=True)
+        address = f"[{args.host}]" if ":" in args.host else args.host
+        print(f"IRIS2 MariaDB: http://{address}:{args.port}", flush=True)
+        print(f"IRIS2 console usage monitor: {args.usage_monitor.upper()}", flush=True)
         serve(app, sockets=[listener], threads=8, expose_tracebacks=False,
             max_request_header_size=16384, max_request_body_size=app.config['MAX_CONTENT_LENGTH'],
             **proxy_options(SECURITY_TRUSTED_PROXY))

@@ -34,8 +34,8 @@ try{
           analysisLinks:[...document.querySelectorAll('a.strong-link')].map(a=>a.getAttribute('href'))};
       });
       assert.equal(state.overflow,false,`${name} ${width}`);
-      assert.equal(state.generalEntries,5);
-      assert.deepEqual(state.labels,['대시보드','열교환기 목록','열교환기 분석','검사 이력','검사계획']);
+      assert.equal(state.generalEntries,4);
+      assert.deepEqual(state.labels,['대시보드','열교환기 목록','열교환기 분석','검사']);
       assert.equal(state.admin,name!=='ordinary');
       if(state.admin){
         assert.ok(state.bounds.left>=0 && state.bounds.right<=width+1,JSON.stringify({name,width,state}));

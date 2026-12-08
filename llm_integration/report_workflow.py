@@ -71,7 +71,7 @@ def collect_evidence(heat_exchanger_id: int, database: Path = DB_PATH) -> dict:
                       MAX(COALESCE(i.inspection_date, i.report_date)) AS latest_inspection_date,
                       MAX(r.wall_loss_percent) AS maximum_wall_loss_percent,
                       MIN(r.minimum_wall_thickness_mm) AS minimum_wall_thickness_mm
-                 FROM iris_inspection i
+                 FROM active_iris_inspection i
                  LEFT JOIN iris_tube_result r ON r.iris_inspection_id = i.iris_inspection_id
                 WHERE i.heat_exchanger_id = ? AND i.superseded_by_inspection_id IS NULL""",
             (heat_exchanger_id,),
@@ -83,7 +83,7 @@ def collect_evidence(heat_exchanger_id: int, database: Path = DB_PATH) -> dict:
                       i.report_number, COALESCE(i.inspection_date, i.report_date) AS inspection_date,
                       d.source_file
                  FROM iris_tube_result r
-                 JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+                 JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
                  JOIN source_document d ON d.source_document_id = i.source_document_id
                 WHERE i.heat_exchanger_id = ? AND i.superseded_by_inspection_id IS NULL
                   AND r.wall_loss_percent IS NOT NULL

@@ -60,12 +60,12 @@ WITH spec AS (
   SELECT heat_exchanger_id, COUNT(*) AS inspection_count,
          MIN(report_date) AS first_inspection_date, MAX(report_date) AS latest_inspection_date,
          MAX(total_tube_count_reported) AS reported_total_tubes
-  FROM iris_inspection WHERE heat_exchanger_id IS NOT NULL GROUP BY heat_exchanger_id
+  FROM active_iris_inspection WHERE heat_exchanger_id IS NOT NULL GROUP BY heat_exchanger_id
 ), result_stats AS (
   SELECT i.heat_exchanger_id, COUNT(r.iris_tube_result_id) AS result_count,
          MAX(r.wall_loss_percent) AS max_wall_loss_percent,
          MIN(r.minimum_wall_thickness_mm) AS min_wall_thickness_mm
-  FROM iris_inspection i JOIN iris_tube_result r ON r.iris_inspection_id = i.iris_inspection_id
+  FROM active_iris_inspection i JOIN iris_tube_result r ON r.iris_inspection_id = i.iris_inspection_id
   GROUP BY i.heat_exchanger_id
 )
 SELECT hx.heat_exchanger_id, p.plant_code, u.unit_code, e.equipment_code, e.equipment_name,
@@ -108,7 +108,7 @@ WITH result_agg AS (
          MIN(i.report_date) AS first_inspection_date, MAX(i.report_date) AS latest_inspection_date,
          MAX(r.wall_loss_percent) AS max_wall_loss_percent,
          MIN(r.minimum_wall_thickness_mm) AS minimum_wall_thickness_mm
-  FROM iris_tube_result r JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+  FROM iris_tube_result r JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
   GROUP BY r.tube_id
 ), latest_result AS (
   SELECT * FROM (
@@ -117,7 +117,7 @@ WITH result_agg AS (
            r.corrosion_type AS latest_corrosion_type,
            ROW_NUMBER() OVER (PARTITION BY r.tube_id ORDER BY i.report_date DESC, r.iris_tube_result_id DESC) AS rn
     FROM iris_tube_result r
-    JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+    JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
     JOIN inspection_campaign c ON c.campaign_id = i.campaign_id
   ) ranked_specs WHERE rn = 1
 ), event_stats AS (
@@ -163,7 +163,7 @@ SELECT r.iris_tube_result_id, p.plant_code, u.unit_code, e.equipment_code,
        (SELECT sr.exchanger_code FROM heat_exchanger_spec_revision sr
          WHERE sr.heat_exchanger_id=hx.heat_exchanger_id AND sr.is_current=1) AS exchanger_code
 FROM iris_tube_result r
-JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
 JOIN inspection_campaign c ON c.campaign_id = i.campaign_id
 LEFT JOIN inspection_scope s ON s.inspection_scope_id = i.inspection_scope_id
 JOIN heat_exchanger_tube t ON t.tube_id = r.tube_id
@@ -194,7 +194,7 @@ SELECT i.iris_inspection_id, p.plant_code, u.unit_code, e.equipment_code,
        i.report_status, i.extraction_status,
        (SELECT sr.exchanger_code FROM heat_exchanger_spec_revision sr
          WHERE sr.heat_exchanger_id=hx.heat_exchanger_id AND sr.is_current=1) AS exchanger_code
-FROM iris_inspection i
+FROM active_iris_inspection i
 JOIN inspection_campaign c ON c.campaign_id = i.campaign_id
 JOIN heat_exchanger hx ON hx.heat_exchanger_id = i.heat_exchanger_id
 JOIN equipment e ON e.equipment_id = hx.equipment_id

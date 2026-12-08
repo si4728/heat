@@ -17,6 +17,28 @@ from iris2.ml.review_feedback import save_review_feedback
 
 
 def register_routes(app) -> None:
+    @app.route("/settings/inspection-management", methods=["GET", "POST"])
+    def inspection_management():
+        from iris2.application import inspection_management as management
+
+        actor = g.get("current_user")
+        if not actor or not actor.get("is_admin"):
+            abort(403)
+        identifier = request.values.get("inspection_id", type=int)
+        try:
+            if request.method == "POST":
+                if identifier is None:
+                    raise ValueError("검사 회차를 선택하세요.")
+                management.apply(identifier, request.form, actor)
+                flash("검사 회차 변경을 반영했습니다.", "success")
+                return redirect(url_for("inspection_management", inspection_id=identifier))
+            return render_template("inspection_management.html", **management.management_data(
+                identifier, request.args.get("search", "").strip(), request.args.get("status", "")))
+        except LookupError:
+            abort(404)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("inspection_management", inspection_id=identifier))
     @app.get("/inspections/<int:inspection_id>/pdf")
     def inspection_pdf_view(inspection_id: int):
         pdf = services.find_inspection_pdf(inspection_id)

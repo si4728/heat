@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}검사 회차 관리{% endblock %}
+{% block heading %}검사 회차 관리{% endblock %}
+{% block content %}
+<section class="panel">
+  <header class="panel-head"><h2>검사 회차 찾기</h2><small>최근 일치 회차 최대 200건</small></header>
+  <form method="get" class="filters">
+    <label>설비 또는 보고서 검색<input type="search" name="search" value="{{ search }}" placeholder="설비코드, 설비명, 보고서 번호"></label>
+    <label>상태<select name="status"><option value="">전체</option><option value="excluded" {{ 'selected' if status=='excluded' }}>제외됨</option></select></label>
+    <button class="button primary">검색</button>
+  </form>
+  <form method="get" class="filters">
+    <input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="status" value="{{ status }}">
+    <label>검사 회차<select name="inspection_id" required>
+      <option value="">검사 회차를 선택하세요</option>
+      {% for inspection, equipment_code, equipment_name, unit, exchanger_code in rounds %}
+      <option value="{{ inspection.iris_inspection_id }}" {{ 'selected' if selected and selected[0].iris_inspection_id == inspection.iris_inspection_id }}>
+        #{{ inspection.iris_inspection_id }} · {{ unit }} · {{ exchanger_code or equipment_code }} · {{ (inspection.inspection_date or inspection.report_date).date() if (inspection.inspection_date or inspection.report_date) else '검사일 미확인' }} · {{ inspection.report_number or '번호 미등록' }}{{ ' · 제외됨' if inspection.excluded_at }}
+      </option>{% endfor %}
+    </select></label><button class="button">조회</button>
+  </form>
+  {% if not rounds %}<p>검색 조건에 맞는 검사 회차가 없습니다.</p>{% endif %}
+</section>
+{% if selected %}
+{% set inspection, equipment_code, equipment_name, unit, exchanger_code = selected %}
+{% macro fields(action) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="inspection_id" value="{{ inspection.iris_inspection_id }}">
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+<section class="panel">
+  <header class="panel-head"><h2>{{ exchanger_code or equipment_code }} · 회차 #{{ inspection.iris_inspection_id }}</h2></header>
+  <dl class="details">
+    <dt>설비</dt><dd>{{ unit }} · {{ equipment_code }} · {{ equipment_name }}</dd>
+    <dt>Bundle / Scope</dt><dd>{{ inspection.source_bundle_code or 'MAIN' }} / {{ inspection.source_scope_code or 'ALL' }}</dd>
+    <dt>검사일 / 보고일</dt><dd>{{ inspection.inspection_date.date() if inspection.inspection_date else '-' }} / {{ inspection.report_date.date() if inspection.report_date else '-' }}</dd>
+    <dt>보고서 번호</dt><dd>{{ inspection.report_number or '미등록' }}</dd>
+    <dt>튜브 결과</dt><dd>{{ result_count }}건</dd>
+    <dt>상태</dt><dd>{{ '제외됨' if inspection.excluded_at else '유효' }}</dd>
+  </dl>
+  {% if inspection.excluded_at %}
+    {% if restore_available %}
+    <form method="post" class="filters">{{ fields('RESTORE') }}
+      <label>복원 사유<input name="reason" maxlength="1000" required></label><button class="button primary">제외 취소 및 복원</button>
+    </form>
+    {% else %}<p>복원 가능 기간 {{ restore_days }}일이 지났습니다. 원본과 처리 기록은 보존됩니다.</p>{% endif %}
+  {% else %}
+    <details><summary>검사일·보고일·보고서 번호 수정</summary>
+      <form method="post" class="filters">{{ fields('EDIT') }}
+        <label>검사일<input type="date" name="inspection_date" value="{{ inspection.inspection_date.date() if inspection.inspection_date else '' }}"></label>
+        <label>보고일<input type="date" name="report_date" value="{{ inspection.report_date.date() if inspection.report_date else '' }}"></label>
+        <label>보고서 번호<input name="report_number" maxlength="200" value="{{ inspection.report_number or '' }}"></label>
+        <label>수정 사유<input name="reason" maxlength="1000" required></label><button class="button primary">수정 저장</button>
+      </form>
+    </details>
+    <details><summary>검사 회차 제외</summary>
+      <form method="post" class="filters" onsubmit="return confirm('이 회차를 업무 조회와 계산에서 제외할까요?')">{{ fields('EXCLUDE') }}
+        <label>제외 사유<input name="reason" maxlength="1000" required></label><button class="button">회차 제외</button>
+      </form>
+      <p>이 회차의 튜브 결과를 함께 제외합니다. 제외 후 {{ restore_days }}일 동안 복원할 수 있습니다.</p>
+    </details>
+  {% endif %}
+</section>
+<section class="panel">
+  <header class="panel-head"><h2>회차 변경 기록</h2></header>
+  <div class="table-wrap"><table><thead><tr><th>처리</th><th>처리자 / 일시(UTC)</th><th>사유</th><th>검사일·보고일·보고서 번호</th><th>이전 값 복원</th></tr></thead><tbody>
+  {% for event, before, after in history %}
+    <tr><td>{{ {'EDIT':'수정','EXCLUDE':'제외','RESTORE':'제외 취소','RESTORE_VERSION':'이전 값 복원'}[event.action] }}</td>
+        <td>{{ event.actor_name }} · {{ event.recorded_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ event.reason }}</td>
+        <td>{{ before.inspection_date or '-' }} / {{ before.report_date or '-' }} / {{ before.report_number or '-' }}<br>→ {{ after.inspection_date or '-' }} / {{ after.report_date or '-' }} / {{ after.report_number or '-' }}</td>
+        <td>{% if not inspection.excluded_at and event.action in ('EDIT','RESTORE_VERSION') %}
+            <details><summary>변경 전 값 복원</summary><form method="post" class="filters">{{ fields('RESTORE_VERSION') }}
+              <input type="hidden" name="event_id" value="{{ event.event_id }}"><label>복원 사유<input name="reason" maxlength="1000" required></label><button class="button">복원</button>
+            </form></details>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">변경 기록이 없습니다.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

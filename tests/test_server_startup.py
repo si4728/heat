@@ -7,6 +7,39 @@ spec=importlib.util.spec_from_file_location('iris2_launcher',ROOT/'server.py')
 server=importlib.util.module_from_spec(spec);spec.loader.exec_module(server)
 
 class ServerStartupTests(unittest.TestCase):
+ def test_console_monitor_uses_config_unless_overridden(self):
+  for configured, override, expected in [(True, [], True), (False, [], False),
+                                        (True, ['--usage-monitor', 'off'], False),
+                                        (False, ['--usage-monitor', 'on'], True)]:
+   with self.subTest(configured=configured, override=override), patch.object(
+       server, 'SERVER_USAGE_MONITOR', configured), patch.object(sys, 'argv',
+       ['server.py', '--health-check', *override]), patch.object(server, 'create_app') as factory, patch('builtins.print'):
+    factory.return_value.test_client.return_value.get.return_value.status_code = 200
+    self.assertEqual(server.main(), 0)
+    factory.assert_called_once_with({'CONSOLE_USAGE_MONITOR': expected}, initialize_database=False)
+
+ def test_configured_health_check_skips_listener_and_database_startup(self):
+  with patch.object(server, 'SERVER_HEALTH_CHECK', True), patch.object(sys, 'argv',
+      ['server.py', '--start-mariadb']), patch.object(server, 'create_listener') as listener, patch.object(
+      server.subprocess, 'run') as startup, patch.object(server, 'create_app') as factory, patch('builtins.print'):
+   factory.return_value.test_client.return_value.get.return_value.status_code = 503
+   self.assertEqual(server.main(), 1)
+   listener.assert_not_called()
+   startup.assert_not_called()
+
+ def test_address_defaults_and_command_line_overrides(self):
+  for override, expected in [([], ('127.0.0.2', 4825)),
+                             (['--host', '127.0.0.1', '--port', '4826'], ('127.0.0.1', 4826))]:
+   with self.subTest(override=override), patch.object(server, 'SERVER_HOST', '127.0.0.2'), patch.object(
+       server, 'SERVER_PORT', 4825), patch.object(sys, 'argv',
+       ['server.py', '--no-health-check', '--start-mariadb', *override]), patch.object(
+       server, 'create_listener', side_effect=OSError) as listener, patch.object(
+       server, 'existing_iris2_url', return_value='http://localhost'), patch.object(
+       server.subprocess, 'run') as startup, patch('builtins.print'):
+    self.assertEqual(server.main(), 0)
+    listener.assert_called_once_with(*expected)
+    startup.assert_not_called()
+
  def response(self,payload):
   opener=MagicMock()
   opener.open.return_value.__enter__.return_value.read.return_value=json.dumps(payload).encode()

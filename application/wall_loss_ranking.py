@@ -9,6 +9,7 @@ from ..iris_v2_database import session_scope
 from ..iris_v2_models import (Equipment, HeatExchanger, HeatExchangerManagementCriteria,
     HeatExchangerSpecRevision, HeatExchangerTube, IrisInspection, IrisTubeResult, Plant, ProcessUnit, TubeBundle)
 from ..life_prediction import remaining_life_as_of_date
+from .exchanger_replacement import effective_date
 
 SCOPE = ('PE', 'VCM1', 'VCM2')
 
@@ -55,7 +56,7 @@ def ranking(search='', plant_code='', unit_code=''):
         for hx, equipment, unit, plant in masters:
             identifier = hx.heat_exchanger_id
             latest, eligible, _ = select_current_measurements(histories[identifier], tubes_by_hx[identifier],
-                equipment, as_of=as_of)
+                equipment, as_of=as_of, replacement=effective_date(session, hx, as_of))
             measured = [(r, i) for r, i in latest.values() if r.wall_loss_percent is not None]
             best = max(measured, key=lambda pair: (pair[0].wall_loss_percent,
                 pair[1].inspection_date or pair[1].report_date, pair[0].iris_tube_result_id), default=None)

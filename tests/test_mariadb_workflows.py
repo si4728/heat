@@ -22,8 +22,12 @@ class MariaDBWorkflowTests(unittest.TestCase):
             for host in ['localhost','127.0.0.1']:
                 conn.exec_driver_sql(f"GRANT SELECT,INSERT,UPDATE,DELETE ON `{cls.schema}`.* TO %s@%s",(settings['user'],host))
         from iris2.migration.plugging_operations import apply_migration
+        from iris2.migration.exchanger_replacement import apply_migration as migrate_replacements
+        from iris2.migration.inspection_management import apply_migration as migrate_inspections
         fixture_engine = engine_for(config, cls.schema)
         try:
+            migrate_inspections(fixture_engine)
+            migrate_replacements(fixture_engine)
             fixture_tables = set(inspect(fixture_engine).get_table_names())
             if not {'tube_plugging_event', 'customer_correction_event'} <= fixture_tables:
                 apply_migration(fixture_engine)
@@ -62,7 +66,7 @@ class MariaDBWorkflowTests(unittest.TestCase):
     def test_monitor_and_report_use_current_database_and_explicit_tube_counts(self):
         client=self.client()
         html=client.get('/settings/database-monitor').get_data(as_text=True)
-        self.assertIn('MariaDB · 127.0.0.1:3307 / '+self.schema,html)
+        self.assertIn(f'MariaDB · {self.engine.url.host}:{self.engine.url.port} / {self.schema}',html)
         self.assertNotIn('database is locked',html)
         self.assertNotIn('heat_exchanger_db3.db</dd>',html)
         with self.engine.connect() as conn:

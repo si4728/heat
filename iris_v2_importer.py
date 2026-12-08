@@ -703,6 +703,8 @@ def import_file(path: str | Path, *, plant_code: str = "P1", unit_code: str | No
     existing_codes = _existing_equipment_codes(result, plant_code, unit, target_db)
     missing_reports = []
     for index, obj in enumerate(result.payload.get("inspection_reports", [])):
+        if not isinstance(obj, dict):
+            continue
         parts = report_parts(obj)
         if parts["equipment_code"] not in existing_codes:
             missing_reports.append({
@@ -740,15 +742,18 @@ def import_file(path: str | Path, *, plant_code: str = "P1", unit_code: str | No
         "missing_equipment_reports": missing_reports,
         "missing_equipment_messages": missing_messages,
     }
+    invalid_structure = any(issue.code in {"JSON_PARSE_ERROR", "ROOT_NOT_OBJECT",
+                                           "REPORT_LIST_MISSING", "REPORT_NOT_OBJECT"}
+                            for issue in result.issues)
     logical_duplicate_id = None
-    if not dry_run:
+    if not dry_run and not invalid_structure:
         with session_scope(target_db) as check_session:
             same_name = check_session.scalar(select(SourceDocument).where(
                 SourceDocument.source_file == result.path.name,
                 SourceDocument.sha256 != result.sha256,
             ))
             logical_duplicate_id = same_name.source_document_id if same_name else None
-    if result.error_count and not allow_errors:
+    if invalid_structure or (result.error_count and not allow_errors):
         outcome["status"] = "REJECTED_VALIDATION_ERROR"
     elif logical_duplicate_id is not None:
         outcome.update(
@@ -761,7 +766,7 @@ def import_file(path: str | Path, *, plant_code: str = "P1", unit_code: str | No
         )
     elif not dry_run:
         init_v2_db(target_db)
-        with session_scope(target_db) as session:
+        with session_scope(target_db, include_excluded_inspections=True) as session:
             existing = session.scalar(select(SourceDocument).where(SourceDocument.sha256 == result.sha256))
             if (
                 existing

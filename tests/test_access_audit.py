@@ -1,5 +1,8 @@
 """Audit request coverage, secret exclusion and manager authorization without live writes."""
 from datetime import datetime, timezone
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import sys
 import time
@@ -71,6 +74,47 @@ class AccessAuditTests(unittest.TestCase):
         combined=repr(self.events)
         for secret in ['PASSWORD-SECRET','CSRF-SECRET','QUERY-SECRET']:
             self.assertNotIn(secret,combined)
+
+    def test_console_usage_is_opt_in_and_omits_request_values(self):
+        self.app.add_url_rule('/audit-item/<item>', endpoint='inspection_detail')
+        output = StringIO()
+        with redirect_stdout(output):
+            self.client.get('/')
+        self.assertEqual(output.getvalue(), '')
+        self.assertEqual(len(self.events), 1)
+
+        self.app.config.update(CONSOLE_USAGE_MONITOR=True, ACCESS_AUDIT_ENABLED=False)
+        with redirect_stdout(output):
+            self.login(False)
+            self.login()
+            self.client.get('/')
+            self.client.get('/audit-item/PATH-SECRET?token=QUERY-SECRET')
+            self.client.get('/static/no-such-file.css')
+            with self.client.session_transaction() as s:
+                s['csrf_token'] = 'CSRF-SECRET'
+            with patch.dict(self.app.view_functions, text_to_sql_execute=lambda: 'executed'):
+                response = self.client.post('/inspections/text-to-sql/execute',
+                    json={'token': 'COMMAND-SECRET'}, headers={'X-CSRF-Token': 'CSRF-SECRET'})
+                self.assertEqual(response.status_code, 200)
+            self.client.post('/logout', data={'csrf_token': 'CSRF-SECRET'})
+        lines = output.getvalue().splitlines()
+        events = [json.loads(line.removeprefix('[IRIS2 USAGE] ')) for line in lines]
+        self.assertEqual([e['event_type'] for e in events],
+                         ['LOGIN_FAILURE', 'LOGIN_SUCCESS', 'ACCESS', 'ACCESS', 'ACCESS', 'LOGOUT'])
+        self.assertEqual(events[0]['username'], '')
+        self.assertEqual(events[1]['username'], 'user1@example.com')
+        self.assertEqual(events[2]['screen_key'], 'DASHBOARD')
+        self.assertEqual((events[2]['route'], events[2]['screen_name']), ('/', '대시보드'))
+        self.assertEqual(events[3]['route'], '/audit-item/<item>')
+        self.assertEqual(events[3]['screen_name'], '검사 상세')
+        self.assertEqual(events[3]['status_code'], 500)
+        self.assertEqual((events[4]['method'], events[4]['endpoint']), ('POST', 'text_to_sql_execute'))
+        self.assertEqual((events[4]['route'], events[4]['screen_name']),
+                         ('/inspections/text-to-sql/execute', 'Text-to-SQL'))
+        self.assertIn('대시보드', output.getvalue())
+        for secret in ('PATH-SECRET', 'QUERY-SECRET', 'PASSWORD-SECRET', 'CSRF-SECRET', 'COMMAND-SECRET'):
+            self.assertNotIn(secret, output.getvalue())
+        self.assertEqual(len(self.events), 1)
 
     def test_anonymous_denied_and_admin_only_history_and_csv(self):
         self.assertEqual(self.client.get('/').status_code,302)

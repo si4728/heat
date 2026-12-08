@@ -66,7 +66,7 @@ def confirmed_hotspot_priorities(
                    equipment.equipment_code,equipment.equipment_name,
                    unit.unit_code,plant.plant_code
               FROM iris_tube_result result
-              JOIN iris_inspection inspection ON inspection.iris_inspection_id=result.iris_inspection_id
+              JOIN active_iris_inspection inspection ON inspection.iris_inspection_id=result.iris_inspection_id
               JOIN heat_exchanger_tube tube ON tube.tube_id=result.tube_id
               JOIN heat_exchanger exchanger ON exchanger.heat_exchanger_id=inspection.heat_exchanger_id
               JOIN equipment equipment ON equipment.equipment_id=exchanger.equipment_id

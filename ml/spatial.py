@@ -83,7 +83,7 @@ WITH approved_revision AS (
       FROM approved_point point
       JOIN heat_exchanger_tube tube ON tube.tube_id = point.tube_id
       JOIN iris_tube_result result ON result.tube_id = point.tube_id
-      JOIN iris_inspection inspection
+      JOIN active_iris_inspection inspection
         ON inspection.iris_inspection_id = result.iris_inspection_id
        AND inspection.bundle_id = point.bundle_id
       JOIN heat_exchanger exchanger ON exchanger.heat_exchanger_id = inspection.heat_exchanger_id

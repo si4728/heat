@@ -14,7 +14,7 @@
   <div class="result-grid"><div><span>최대 감육률</span><strong>{{ row.report.claims[3].value }}%</strong></div><div><span>최소 두께</span><strong>{{ row.report.claims[4].value }} mm</strong></div><div><span>대상 Tube</span><strong>{{ row.report.claims[5].value }}</strong></div><div><span>승인</span><strong>{{ row.approval_status }}</strong></div></div>
   <p>{{ row.report.recommendations[0].text }}</p>
   {% if row.evidence.pdf_reference and can_screen('PDF_OCR_REVIEW') %}<a class="button" target="_blank" rel="noopener" href="{{ url_for('pdf_ocr_source', source_document_id=row.evidence.pdf_reference.source_document_id) }}#page={{ row.evidence.pdf_reference.page }}">근거 PDF 확인</a>{% endif %}
-  {% if row.approval_status != 'APPROVED' and row.validation_status == 'PASS' %}<form method="post" action="{{ url_for('ai_report_approve', report_id=row.report_id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="note" value="DB 수치 및 PDF 근거 연결 확인"><button class="button primary" type="submit">현업 승인</button></form>{% endif %}
+  {% if can_approve and row.approval_status != 'APPROVED' and row.validation_status == 'PASS' %}<form method="post" action="{{ url_for('ai_report_approve', report_id=row.report_id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="note" value="DB 수치 및 PDF 근거 연결 확인"><button class="button primary" type="submit">현업 승인</button></form>{% endif %}
 </section>{% else %}<p>생성된 보고서 초안이 없습니다.</p>{% endfor %}
 </article>
 {% endblock %}

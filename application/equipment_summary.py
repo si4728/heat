@@ -46,7 +46,11 @@ def build_equipment_summary(life, as_of):
         value = 'IRIS 미실시' if band == 'uninspected' else '산정 불가'
     reasons = []
     if band == 'uninspected':
-        reasons.append('시스템에 IRIS 검사 이력 미등록')
+        if life.get('latest_replacement_date'):
+            value = '교체 후 미검사'
+            reasons.append('전체 교체 이후 검사일이 확인된 이력 없음')
+        else:
+            reasons.append('시스템에 IRIS 검사 이력 미등록')
     elif band == 'unknown':
         if estimate.get('measured_max_wall_loss_percent') == 0:
             reasons.append('감육 미검출 · 양의 감육속도 미확보')

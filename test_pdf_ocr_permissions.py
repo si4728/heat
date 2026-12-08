@@ -13,7 +13,7 @@ from iris2.web.security import register_security
 class PdfOcrPermissionsTest(unittest.TestCase):
     def profile(self, username, admin=False, active=True):
         return dict(user_id=1, username=username, is_admin=admin,
-                    is_active=active, permissions={})
+                    is_active=active, auth_stamp='test-stamp', permissions={})
 
     def test_only_active_administrators_can_view_and_edit(self):
         for admin in (False, True):
@@ -26,7 +26,7 @@ class PdfOcrPermissionsTest(unittest.TestCase):
     def test_direct_routes_and_template_permission(self):
         app = Flask(__name__)
         app.config.update(SECRET_KEY='test', CSRF_ENABLED=False,
-                          SESSION_IDLE_TIMEOUT_SECONDS=1800)
+                          SESSION_IDLE_TIMEOUT_SECONDS=1800, ACCESS_AUDIT_ENABLED=False)
         register_security(app)
         app.register_error_handler(403, lambda error: ('forbidden', 403))
         for endpoint, path, methods in (
@@ -38,6 +38,7 @@ class PdfOcrPermissionsTest(unittest.TestCase):
         with app.test_client() as client:
             with client.session_transaction() as session:
                 session['user_id'] = 1
+                session['auth_stamp'] = 'test-stamp'
             for username, admin, expected in (
                 ('silicon@gmail.com', False, 403),
                 ('silicon@gmail.com', True, 200),

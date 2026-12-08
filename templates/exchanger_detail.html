@@ -18,6 +18,8 @@
     <div><span>생산공장</span><strong>{{ plant.plant_code|plant_display }}</strong></div><div><span>생산팀</span><strong>{{ equipment.production_team_code|organization_label('TEAM', plant.plant_code) }}</strong></div><div><span>공정</span><strong>{{ (equipment.process_code|organization_label('PROCESS', plant.plant_code, equipment.production_team_code)) if equipment.process_code else unit.unit_name }}</strong></div>
     <div class="criticality"><span>공정 중요도</span><strong>{{ 'Critical' if equipment.is_critical else '일반' }}</strong></div>
     <div><span>검사일</span><strong>{{ equipment_info.latest_inspection_date or '미등록' }}</strong></div>
+    <div><span>최종 전체 교체일</span><strong>{{ hx.latest_replacement_date or '미등록' }}</strong></div>
+    <div><span>전체 교체 횟수</span><strong>{{ hx.replacement_count|default(0)|comma }}회</strong></div>
     <div><span>검사수량 / 총수량</span><strong>{{ equipment_info.inspected_tube_count|comma }} / {{ equipment_info.total_tube_count|comma }}</strong></div>
     <div><span>Shell 유체</span><strong>{{ equipment_info.shell_fluid or '미등록' }}</strong></div>
     <div><span>Tube 유체</span><strong>{{ equipment_info.tube_fluid or '미등록' }}</strong></div>
@@ -78,6 +80,8 @@
   </section>
   <section class="defect-section">
     <h3>결함 목록 <small>({{ life.defect_count|comma }}개)</small></h3>
+    <button type="button" class="button" data-plugging-help
+            aria-haspopup="dialog" aria-controls="plugging-help-modal">Plugging 산정 안내</button>
     <div class="table-wrap defect-scroll">
       <table class="defect-table">
         <thead><tr><th>#</th><th>Tube</th><th>Row</th><th>Col</th><th>감육률</th><th>두께(mm)</th><th>단기 감육속도(mm/년)</th><th>장기 감육속도(mm/년)</th><th>적용 감육속도(mm/년)</th><th>선정근거</th><th>Plugging 예상</th></tr></thead>

@@ -1,4 +1,4 @@
-"""Add SELECT on tube identity tables to the configured local Text-to-SQL account."""
+"""Add SELECT on approved inspection objects to the local Text-to-SQL account."""
 import argparse
 import re
 import sys
@@ -14,7 +14,7 @@ from iris2.db_config import load_database_config
 def apply(*, tables=('heat_exchanger_tube', 'tube_bundle')):
     if not tables or any(table not in ('heat_exchanger_tube', 'tube_bundle',
             'heat_exchanger_spec_revision', 'heat_exchanger_side_spec',
-            'iris_inspection_summary_history','tube_plugging_event') for table in tables):
+            'iris_inspection_summary_history', 'tube_plugging_event', 'active_iris_inspection') for table in tables):
         raise ValueError('Unsupported read-only grant table')
     target = load_database_config()
     reader = load_database_config(path=APP_DIR / 'config/database-text-to-sql.conf')
@@ -49,9 +49,14 @@ def apply(*, tables=('heat_exchanger_tube', 'tube_bundle')):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true', required=True)
-    parser.parse_args()
+    parser.add_argument('--active-inspections', action='store_true',
+                        help='Grant SELECT on the active inspection view after migration')
+    args = parser.parse_args()
     try:
-        apply()
+        if args.active_inspections:
+            apply(tables=('active_iris_inspection',))
+        else:
+            apply()
     except Exception as exc:
         print(f'Tube history grant update failed ({type(exc).__name__}).')
         raise SystemExit(1)

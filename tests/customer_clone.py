@@ -7,6 +7,8 @@ from unittest.mock import patch
 from sqlalchemy import inspect
 from iris2.db_config import load_database_config
 from iris2.migration.migrate_all import engine_for
+from iris2.migration.exchanger_replacement import apply_migration as migrate_replacements
+from iris2.migration.inspection_management import apply_migration as migrate_inspections
 
 
 @contextmanager
@@ -43,6 +45,8 @@ def customer_clone(*,temporary_readers=True):
                     rows=[tuple(r) for r in source_conn.exec_driver_sql(f'SELECT {names} FROM `{source}`.`{table}`')]
                     if rows:target.exec_driver_sql(f'INSERT INTO `{table}` ({names}) VALUES ({",".join(["%s"]*len(columns))})',rows)
             source_conn.rollback()
+        migrate_inspections(engine)
+        migrate_replacements(engine)
         if temporary_readers:
             test_user='iris2_test_adv_'+uuid.uuid4().hex[:12]
             password=secrets.token_urlsafe(32)

@@ -14,6 +14,29 @@ from iris2.application.organization_service import organization_catalog, save_or
 
 
 def register_routes(app) -> None:
+    @app.route("/settings/exchanger-replacements", methods=["GET", "POST"])
+    def exchanger_replacements():
+        from iris2.application import exchanger_replacement
+
+        actor = g.get("current_user")
+        if not actor or not actor.get("is_admin"):
+            abort(403)
+        identifier = request.values.get("exchanger_id", type=int)
+        try:
+            if request.method == "POST":
+                if identifier is None:
+                    raise ValueError("열교환기를 선택하세요.")
+                exchanger_replacement.apply(identifier, request.form, actor)
+                flash("전체 교체 이력을 반영했습니다.", "success")
+                return redirect(url_for("exchanger_replacements", exchanger_id=identifier))
+            search = request.args.get("search", "").strip()
+            return render_template("exchanger_replacements.html", **exchanger_replacement.management_data(identifier, search))
+        except LookupError:
+            abort(404)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("exchanger_replacements", exchanger_id=identifier))
+
     def authorize_plugging(*, edit=False):
         profile = g.get('current_user')
         if not profile or not all(services.user_can(profile,key,edit=edit)

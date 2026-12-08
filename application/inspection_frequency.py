@@ -52,7 +52,7 @@ def proposal(ids, period):
         e.equipment_code, e.equipment_name,
         COUNT(DISTINCT i.iris_inspection_id) AS inspection_count,
         MAX(COALESCE(i.inspection_date,i.report_date)) AS latest_inspection_date
-        FROM iris_inspection i
+        FROM active_iris_inspection i
         JOIN heat_exchanger hx ON hx.heat_exchanger_id=i.heat_exchanger_id
         JOIN equipment e ON e.equipment_id=hx.equipment_id
         JOIN process_unit u ON u.unit_id=e.unit_id
@@ -71,7 +71,7 @@ def proposal(ids, period):
             COUNT(DISTINCT i.iris_inspection_id) AS inspection_count,
             MAX(COALESCE(i.inspection_date,i.report_date)) AS latest_inspection_date
             FROM iris_tube_result r
-            JOIN iris_inspection i ON i.iris_inspection_id=r.iris_inspection_id
+            JOIN active_iris_inspection i ON i.iris_inspection_id=r.iris_inspection_id
             JOIN heat_exchanger_tube t ON t.tube_id=r.tube_id
             JOIN tube_bundle b ON b.bundle_id=t.bundle_id
             JOIN heat_exchanger hx ON hx.heat_exchanger_id=b.heat_exchanger_id

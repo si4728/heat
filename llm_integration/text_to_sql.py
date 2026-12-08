@@ -229,7 +229,7 @@ Answer: {"sql":"SELECT tube_id, source_tube_id, wall_loss_percent, iris_tube_res
 SOURCE_SQL = """SELECT r.iris_tube_result_id, r.iris_inspection_id, r.tube_id,
     r.source_tube_id, r.minimum_wall_thickness_mm, r.wall_loss_percent,
     r.location_mm, r.source_page, hx.heat_exchanger_id, e.equipment_code, u.unit_code
-    FROM iris_tube_result r JOIN iris_inspection i
+    FROM iris_tube_result r JOIN active_iris_inspection i
       ON i.iris_inspection_id=r.iris_inspection_id
     JOIN heat_exchanger hx ON hx.heat_exchanger_id=i.heat_exchanger_id
     JOIN equipment e ON e.equipment_id=hx.equipment_id
@@ -281,7 +281,7 @@ def execute_proposal(proposal: dict, *, exchanger_id: int, authorized_exchanger_
                 raise QueryRejected("PE·VCM1·VCM2 범위의 설비를 찾을 수 없습니다.")
             rounds = connection.execute("""SELECT iris_inspection_id, inspection_date, report_date,
                 report_number, source_document_id, COALESCE(inspection_date, report_date) AS effective_date
-                FROM iris_inspection WHERE heat_exchanger_id=?
+                FROM active_iris_inspection WHERE heat_exchanger_id=?
                 AND superseded_by_inspection_id IS NULL""" +
                 (" AND iris_inspection_id=?" if inspection_id is not None else "") +
                 " ORDER BY effective_date DESC, iris_inspection_id DESC LIMIT 2",

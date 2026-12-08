@@ -1,12 +1,28 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from iris2.import_normalization import normalize_equipment_code
 from iris2.iris_json_mapping import report_details, resolve_report_identity
+from iris2.iris_v2_importer import import_file
 
 
 class ImportNormalizationTest(unittest.TestCase):
+    def test_invalid_report_structure_is_rejected_without_opening_a_database_session(self):
+        scratch = Path(__file__).resolve().parent / "tmp"
+        scratch.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=scratch) as directory:
+            source = Path(directory) / "invalid.json"
+            for payload in ('{"inspection_reports":"invalid"}', '{"inspection_reports":[null]}'):
+                with self.subTest(payload=payload), patch("iris2.iris_v2_importer.session_scope") as session:
+                    source.write_text(payload, encoding="utf-8")
+                    result = import_file(source, unit_code="PE", allow_errors=True)
+                    self.assertEqual(result["status"], "REJECTED_VALIDATION_ERROR")
+                    session.assert_not_called()
+
     def test_plain_equipment_code_is_unchanged(self):
         self.assertEqual(normalize_equipment_code("E-111"), ("E-111", "ALL", []))
 

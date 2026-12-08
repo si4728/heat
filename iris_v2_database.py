@@ -2,13 +2,27 @@
 from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
-from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.orm import Session, sessionmaker, with_loader_criteria
 from .database import connection_url, get_engine
 from .db_config import APP_DIR
 
 SCHEMA_VERSION="3.14.0"
 DEFAULT_DB_PATH=APP_DIR/"data/heat_exchanger_db3.db"
+
+
+class BusinessSession(Session):
+    pass
+
+
+@event.listens_for(BusinessSession, "do_orm_execute")
+def hide_excluded_inspections(execute_state):
+    if execute_state.is_select and not execute_state.execution_options.get("include_excluded_inspections"):
+        from .iris_v2_models import IrisInspection
+
+        execute_state.statement = execute_state.statement.options(
+            with_loader_criteria(IrisInspection, IrisInspection.excluded_at.is_(None), include_aliases=True)
+        )
 
 
 def resolve_v2_db_path(db_path=None):
@@ -33,9 +47,10 @@ def create_v2_session_factory(db_path=None):
 
 
 @contextmanager
-def session_scope(db_path=None):
+def session_scope(db_path=None, *, include_excluded_inspections=False):
     resolve_v2_db_path(db_path)
-    factory=sessionmaker(bind=get_engine(),autoflush=False,expire_on_commit=False)
+    factory=sessionmaker(bind=get_engine(),class_=Session if include_excluded_inspections else BusinessSession,
+                         autoflush=False,expire_on_commit=False)
     with factory() as session:
         try:
             yield session

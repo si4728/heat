@@ -113,6 +113,7 @@ DB_PATH = _configured_path("database", "name")
 SERVER_HOST = _required("server", "host")
 SERVER_PORT = _required_int("server", "port")
 SERVER_HEALTH_CHECK = _required_bool("server", "health_check")
+SERVER_USAGE_MONITOR = CONFIG.getboolean("server", "usage_monitor", fallback=False)
 if not 1 <= SERVER_PORT <= 65535:
     raise RuntimeError(f"[server] port must be between 1 and 65535 in {CONFIG_PATH}")
 

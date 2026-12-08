@@ -26,7 +26,6 @@ LEGACY={
     'test_ml_governance.py':'Temporary SQLite selector not supported by MariaDB runtime',
     'test_ml_operations.py':'Temporary SQLite selector not supported by MariaDB runtime',
     'test_ml_pipeline.py':'Temporary SQLite selector not supported by MariaDB runtime',
-    'test_ml_review.py':'Temporary SQLite selector not supported by MariaDB runtime',
     'test_ml_review_feedback.py':'Temporary SQLite feedback store requires porting',
 }
 
@@ -48,7 +47,8 @@ def main():
     for name in tracked:
         try:ast.parse((ROOT/name).read_text(encoding='utf-8-sig'),filename=name)
         except (SyntaxError,UnicodeError) as exc:syntax_errors.append(dict(file=name,error=type(exc).__name__))
-    environment=dict(os.environ,PYTHONPATH=str(ROOT.parent),PYTHONIOENCODING='utf-8')
+    test_import_paths=(str(ROOT.parent), str(ROOT/'tests'))
+    environment=dict(os.environ,PYTHONPATH=os.pathsep.join(test_import_paths),PYTHONIOENCODING='utf-8')
     if args.workflow_schema:environment['IRIS2_TEST_SCHEMA']=args.workflow_schema
     else:environment.pop('IRIS2_TEST_SCHEMA',None)
     paths=sorted([*ROOT.glob('test_*.py'),*ROOT.joinpath('tests').glob('test_*.py'),

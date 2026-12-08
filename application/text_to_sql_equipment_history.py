@@ -47,10 +47,10 @@ def read(ids):
         if {r['heat_exchanger_id'] for r in masters}!=set(ids):
             raise PermissionError('조회 중 설비 범위가 변경되었습니다. 다시 조회하세요.')
         return dict(masters={r['heat_exchanger_id']:r for r in masters},
-            inspections=rows(f'SELECT i.* FROM iris_inspection i WHERE i.heat_exchanger_id IN ({placeholders})'),
+            inspections=rows(f'SELECT i.* FROM active_iris_inspection i WHERE i.heat_exchanger_id IN ({placeholders})'),
             results=rows(f'''SELECT r.*,t.bundle_id AS tube_bundle_id,t.installed_at AS tube_installed_at,
                 b.retired_at AS bundle_retired_at FROM iris_tube_result r
-                JOIN iris_inspection i ON i.iris_inspection_id=r.iris_inspection_id
+                JOIN active_iris_inspection i ON i.iris_inspection_id=r.iris_inspection_id
                 JOIN heat_exchanger_tube t ON t.tube_id=r.tube_id JOIN tube_bundle b ON b.bundle_id=t.bundle_id
                 WHERE i.heat_exchanger_id IN ({placeholders}) AND b.heat_exchanger_id=i.heat_exchanger_id
                 ORDER BY r.iris_tube_result_id'''),
@@ -58,7 +58,7 @@ def read(ids):
                 FROM heat_exchanger_tube t JOIN tube_bundle b ON b.bundle_id=t.bundle_id
                 WHERE b.heat_exchanger_id IN ({placeholders})'''),
             reports=rows(f'''SELECT h.* FROM iris_inspection_summary_history h
-                JOIN iris_inspection i ON i.iris_inspection_id=h.iris_inspection_id
+                JOIN active_iris_inspection i ON i.iris_inspection_id=h.iris_inspection_id
                 WHERE i.heat_exchanger_id IN ({placeholders})'''),
             operations=rows(f'SELECT p.* FROM tube_plugging_event p WHERE p.heat_exchanger_id IN ({placeholders})'))
     except dbapi.DatabaseError as exc:

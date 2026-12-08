@@ -1,5 +1,5 @@
 # IRIS2 development rules
-Read APPLICATION_BOUNDARY.md and docs/MARIADB_DEVELOPMENT_PLAN.md before changes.
+Read APPLICATION_BOUNDARY.md and docsx/MARIADB_DEVELOPMENT_PLAN.md before changes.
 Keep all work in iris2. Never modify iris. Do not import iris.
 Run tests with iris2/.venv/Scripts/python.exe. Never use the parent environment.
 Do not expose copied legacy routes until their MariaDB data access and authorization are verified.

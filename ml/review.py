@@ -40,6 +40,13 @@ def latest_run_directory(
     return max(candidates, key=lambda item: item.name) if candidates else None
 
 
+def _missing_result_message(artifact_root: str | Path, result_name: str) -> str:
+    root = Path(artifact_root)
+    if not root.is_dir():
+        return f"{result_name} 결과 폴더가 없습니다. 관리자에게 결과 생성 및 저장 위치를 확인해 주세요."
+    return f"{result_name}의 완성된 결과 파일이 없습니다. 관리자에게 분석 실행과 결과 파일을 확인해 주세요."
+
+
 def anomaly_run_history(artifact_root: str | Path, limit: int = 10) -> list[dict[str, Any]]:
     root = Path(artifact_root).resolve()
     if not root.is_dir():
@@ -97,6 +104,7 @@ def load_latest_ml_review(
         "anomaly_run_history": anomaly_run_history(artifact_root),
     }
     if run_directory is None:
+        empty["message"] = _missing_result_message(artifact_root, "ML 이상치 검토")
         return empty
     try:
         summary = _read_object(run_directory / "run_summary.json")
@@ -197,6 +205,7 @@ def load_latest_spatial_review(
     }
     run_directory = latest_run_directory(artifact_root, "evaluation/spatial_pilot.json")
     if run_directory is None:
+        empty["message"] = _missing_result_message(artifact_root, "공간 Hotspot")
         return empty
     try:
         summary = _read_object(run_directory / "run_summary.json")
@@ -306,6 +315,7 @@ def load_latest_pattern_review(
     }
     run_directory = latest_run_directory(artifact_root, "evaluation/pattern_grouping.json")
     if run_directory is None:
+        empty["message"] = _missing_result_message(artifact_root, "유사 열화 패턴")
         return empty
     try:
         summary = _read_object(run_directory / "run_summary.json")

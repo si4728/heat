@@ -62,7 +62,7 @@ else:
     from .web.routes import ROUTE_REGISTRARS
 
 
-def create_app(test_config: dict | None = None) -> Flask:
+def create_app(test_config: dict | None = None, *, initialize_database: bool = True) -> Flask:
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=APP_SECRET_KEY,
@@ -96,7 +96,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         raise RuntimeError('HTTPS policy requires Secure session cookies.')
 
     ensure_directories()
-    services.initialize()
+    if initialize_database:
+        services.initialize()
     from sqlalchemy.exc import DBAPIError
     @app.errorhandler(DBAPIError)
     def database_failure(error):

@@ -201,6 +201,7 @@ def validate_file(path: str | Path) -> ValidationResult:
     if not isinstance(reports, list):
         _issue(issues, "REPORT_LIST_MISSING", "ERROR", "inspection_reports must be an array.", path="$.inspection_reports")
         reports = []
+        payload["inspection_reports"] = reports
     document = payload.get("document") or {}
     declared_reports = _document_report_count(document)
     if declared_reports is not None and declared_reports != len(reports):

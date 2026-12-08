@@ -5,7 +5,7 @@ from .inspection_lifecycle import is_current_installation_inspection
 from .measurement_eligibility import exclusion_reason
 
 
-def select_current_measurements(result_rows, tubes_by_id, equipment, *, as_of, enforce_quality=True):
+def select_current_measurements(result_rows, tubes_by_id, equipment, *, as_of, enforce_quality=True, replacement=None):
     latest = {}
     eligible = []
     historical_count = 0
@@ -24,7 +24,8 @@ def select_current_measurements(result_rows, tubes_by_id, equipment, *, as_of, e
         if enforce_quality and exclusion_reason(inspection, result, as_of=as_of):
             continue
         measured = inspection.inspection_date or inspection.report_date
-        if not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at):
+        if (not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at)
+                or replacement and not is_current_installation_inspection(inspection.inspection_date, replacement)):
             historical_count += 1
             continue
         pair = result, inspection

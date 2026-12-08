@@ -120,6 +120,9 @@ class PopulationAndLimitTests(unittest.TestCase):
         session.scalars.return_value.all.return_value = []
         session.scalar.return_value = spec
         session.get.return_value = Obj(unit_code='VCM1')
+        session.get.side_effect = lambda model, identifier: (
+            Obj(latest_replacement_date=None) if model is services.HeatExchanger else session.get.return_value
+        )
         equipment = Obj(unit_id=1, install_date=date(2000, 1, 1), is_critical=True)
         bundle = Obj(bundle_id=1, retired_at=None, expected_tube_count=9999)
         result = services._remaining_life_projection(session, 1, equipment, [bundle], None,

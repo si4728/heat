@@ -307,6 +307,8 @@ class HeatExchanger(BaseV2):
     )
 
     heat_exchanger_id = Column(Integer, primary_key=True)
+    latest_replacement_date = Column(Date)
+    replacement_count = Column(Integer, nullable=False, server_default=sql_text("0"))
     equipment_id = Column(Integer, ForeignKey("equipment.equipment_id"), nullable=False, unique=True)
     exchanger_type = Column(String(80), default="SHELL_AND_TUBE")
     exchanger_type_code = Column(String(20))
@@ -620,6 +622,26 @@ class HeatExchangerManagementCriteria(BaseV2):
     updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     heat_exchanger = relationship("HeatExchanger", back_populates="management_criteria")
+
+
+class ExchangerReplacementRevision(BaseV2):
+    __tablename__ = "exchanger_replacement_revision"
+    __table_args__ = (
+        Index("ix_exchanger_replacement_hx_revision", "heat_exchanger_id", "revision_id"),
+        CheckConstraint("action IN ('ADD','EDIT','DELETE','RESTORE')", name="ck_exchanger_replacement_action"),
+    )
+
+    revision_id = Column(Integer, primary_key=True)
+    heat_exchanger_id = Column(Integer, ForeignKey("heat_exchanger.heat_exchanger_id"), nullable=False)
+    history_id = Column(Integer, ForeignKey("exchanger_replacement_revision.revision_id"))
+    restored_from_id = Column(Integer, ForeignKey("exchanger_replacement_revision.revision_id"))
+    replacement_date = Column(Date, nullable=False)
+    year_only = Column(Boolean, nullable=False)
+    action = Column(String(12), nullable=False)
+    actor_id = Column(Integer, nullable=False)
+    actor_name = Column(String(255), nullable=False)
+    reason = Column(String(1000), nullable=False)
+    recorded_at = Column(DateTime, nullable=False, default=utcnow)
 
 
 class TubeBundle(BaseV2):
@@ -1124,6 +1146,7 @@ class IrisInspection(BaseV2):
     bundle_id = Column(Integer, ForeignKey("tube_bundle.bundle_id"))
     inspection_scope_id = Column(Integer, ForeignKey("inspection_scope.inspection_scope_id"))
     superseded_by_inspection_id = Column(Integer, ForeignKey("iris_inspection.iris_inspection_id"))
+    excluded_at = Column(DateTime)
     report_sequence = Column(Integer, nullable=False)
     report_number = Column(String(200))
     report_date = Column(DateTime)
@@ -1162,6 +1185,26 @@ class IrisInspection(BaseV2):
     inspection_scope = relationship("InspectionScope", back_populates="inspections")
     tube_results = relationship("IrisTubeResult", back_populates="inspection", cascade="all, delete-orphan")
     validation = relationship("InspectionValidation", back_populates="inspection", uselist=False)
+
+
+class InspectionManagementEvent(BaseV2):
+    __tablename__ = "inspection_management_event"
+    __table_args__ = (
+        Index("ix_inspection_management_history", "iris_inspection_id", "event_id"),
+        CheckConstraint("action IN ('EDIT','EXCLUDE','RESTORE','RESTORE_VERSION')",
+                        name="ck_inspection_management_action"),
+    )
+
+    event_id = Column(Integer, primary_key=True)
+    iris_inspection_id = Column(Integer, ForeignKey("iris_inspection.iris_inspection_id"), nullable=False)
+    action = Column(String(20), nullable=False)
+    reason = Column(String(1000), nullable=False)
+    actor_id = Column(Integer, nullable=False)
+    actor_name = Column(String(255), nullable=False)
+    recorded_at = Column(DateTime, nullable=False, default=utcnow)
+    before_json = Column(Text, nullable=False)
+    after_json = Column(Text, nullable=False)
+    restored_from_id = Column(Integer, ForeignKey("inspection_management_event.event_id"))
 
 
 class IrisInspectionSpecSnapshot(BaseV2):

@@ -746,12 +746,13 @@ def _dashboard_data_entry_coverage(session) -> dict[str, Any]:
                CASE WHEN t.row_no <= 0 OR t.column_no <= 0 THEN 1 ELSE 0 END AS grid_needs_review,
                CASE WHEN t.installed_at > CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS future_installation,
                CASE WHEN EXISTS (
-                   SELECT 1 FROM iris_tube_result r JOIN iris_inspection i
+                   SELECT 1 FROM iris_tube_result r JOIN active_iris_inspection i
                      ON i.iris_inspection_id=r.iris_inspection_id
                     WHERE r.tube_id=t.tube_id AND COALESCE(i.inspection_date,i.report_date)<t.installed_at
                ) THEN 1 ELSE 0 END AS inspection_before_installation,
                CASE WHEN EXISTS (
-                   SELECT 1 FROM iris_tube_result r WHERE r.tube_id=t.tube_id
+                   SELECT 1 FROM iris_tube_result r JOIN active_iris_inspection i
+                     ON i.iris_inspection_id=r.iris_inspection_id WHERE r.tube_id=t.tube_id
                      AND r.minimum_wall_thickness_mm<=0
                ) THEN 1 ELSE 0 END AS thickness_needs_review,
                CASE WHEN t.row_no IS NOT NULL AND t.column_no IS NOT NULL THEN 1 END AS grid_position_present,
@@ -769,10 +770,12 @@ def _dashboard_data_entry_coverage(session) -> dict[str, Any]:
                     THEN 1 END AS spatial_position_present,
                t.pass_no, t.installed_at,
                CASE WHEN EXISTS (
-                   SELECT 1 FROM iris_tube_result r WHERE r.tube_id = t.tube_id AND r.result_status='VALID'
+                   SELECT 1 FROM iris_tube_result r JOIN active_iris_inspection i
+                     ON i.iris_inspection_id=r.iris_inspection_id WHERE r.tube_id = t.tube_id AND r.result_status='VALID'
                ) THEN 1 END AS inspection_result_present,
                CASE WHEN EXISTS (
-                   SELECT 1 FROM iris_tube_result r
+                   SELECT 1 FROM iris_tube_result r JOIN active_iris_inspection i
+                     ON i.iris_inspection_id=r.iris_inspection_id
                     WHERE r.tube_id = t.tube_id
                       AND r.minimum_wall_thickness_mm > 0 AND r.result_status='VALID'
                ) THEN 1 END AS measured_thickness_present
@@ -1269,6 +1272,8 @@ def precision_tube_histories(exchanger_id):
     """Return original measurements, including explicitly marked old installations."""
     histories = {}
     with session_scope(DB_PATH) as session:
+        exchanger = session.get(HeatExchanger, exchanger_id)
+        replacement = exchanger.latest_replacement_date if exchanger else None
         equipment = session.scalar(select(Equipment).join(HeatExchanger,
             HeatExchanger.equipment_id == Equipment.equipment_id).where(HeatExchanger.heat_exchanger_id == exchanger_id))
         rows = session.execute(select(IrisTubeResult, IrisInspection, HeatExchangerTube)
@@ -1286,7 +1291,7 @@ def precision_tube_histories(exchanger_id):
                 'result_id': result.iris_tube_result_id,
                 'date': measured.date().isoformat() if isinstance(measured, datetime) else measured.isoformat() if measured else None,
                 'thickness_mm': result.minimum_wall_thickness_mm,
-                'historical': not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at),
+                'historical': not is_current_installation_inspection(measured, equipment.install_date, tube.installed_at, replacement),
                 'calculation_excluded': bool(reason), 'exclusion_reason': reason,
                 'exclusion_label': REASON_LABELS.get(reason),
             })
@@ -1561,6 +1566,9 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
     if not 0 < plugging_wall_loss_percent <= 100:
         raise ValueError("Plugging 판정 감육률은 0%보다 크고 100% 이하여야 합니다.")
     as_of_date = as_of_date or remaining_life_as_of_date()
+    from .application.exchanger_replacement import effective_date
+    exchanger = session.get(HeatExchanger, exchanger_id)
+    replacement = effective_date(session, exchanger, as_of_date) if exchanger else None
     current_year = as_of_date.year
     active_bundles = [bundle for bundle in bundles if bundle.retired_at is None] or bundles
     bundle_ids = [bundle.bundle_id for bundle in active_bundles]
@@ -1571,6 +1579,13 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
     ).all() if bundle_ids else []
     from .application.plugging_operations import tubes_as_of
     tubes = tubes_as_of(session, exchanger_id, tubes, as_of_date)
+    if replacement:
+        for tube in tubes:
+            tube.installed_at = current_installation_date(tube.installed_at, replacement)
+            if normalize_tube_status(tube.current_status) == "PLUGGED" and not is_current_installation_inspection(
+                    tube.plugging_date, replacement):
+                tube.current_status = "IN_SERVICE"
+                tube.plugging_date = None
     tube_ids = [tube.tube_id for tube in tubes]
     expected_count = None  # Only a current approved specification defines population.
     process = session.get(ProcessUnit, equipment.unit_id)
@@ -1601,14 +1616,16 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
         ).all()
         from .domain.current_measurements import select_current_measurements
         latest_results, _eligible_results, historical_result_count = select_current_measurements(
-            result_rows, tubes_by_id, equipment, as_of=as_of_date, enforce_quality=short_rate_enabled)
+            result_rows, tubes_by_id, equipment, as_of=as_of_date, enforce_quality=short_rate_enabled,
+            replacement=replacement)
 
     # Select rates from valid measurements of the current installation only.
     rate_profiles: dict[int, dict[str, Any]] = {}
     from .domain.short_term_corrosion import short_term_corrosion_rate
     short_histories = {}
     for result, inspection in result_rows:
-        if short_rate_enabled and not exclusion_reason(inspection, result, as_of=as_of_date):
+        if (short_rate_enabled and not exclusion_reason(inspection, result, as_of=as_of_date)
+                and (not replacement or is_current_installation_inspection(inspection.inspection_date, replacement))):
             short_histories.setdefault(result.tube_id, []).append(dict(
                 date=_effective_inspection_date(inspection), thickness_mm=result.minimum_wall_thickness_mm))
     short_profiles = {}
@@ -1616,8 +1633,8 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
         if not short_rate_enabled:
             continue
         installed = current_installation_date(equipment.install_date, tubes_by_id[tube_id].installed_at,
-                                               inspection.installation_or_replacement_date)
-        if inspection.installation_or_replacement_year is not None and inspection.installation_or_replacement_date_precision == 'YEAR':
+                                               None if replacement else inspection.installation_or_replacement_date)
+        if not replacement and inspection.installation_or_replacement_year is not None and inspection.installation_or_replacement_date_precision == 'YEAR':
             installed = current_installation_date(installed, date(inspection.installation_or_replacement_year, 7, 1))
         valid_current = not exclusion_reason(inspection, result, as_of=as_of_date)
         short_profiles[tube_id] = short_term_corrosion_rate(
@@ -1758,9 +1775,9 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
             reason_counts["NO_NOMINAL_THICKNESS"] += 1
             continue
         installed = current_installation_date(equipment.install_date, tube.installed_at,
-                                               inspection.installation_or_replacement_date)
-        precision = inspection.installation_or_replacement_date_precision or "DAY"
-        if inspection.installation_or_replacement_year is not None and precision == "YEAR":
+                                               None if replacement else inspection.installation_or_replacement_date)
+        precision = "DAY" if replacement else inspection.installation_or_replacement_date_precision or "DAY"
+        if not replacement and inspection.installation_or_replacement_year is not None and precision == "YEAR":
             installed = current_installation_date(installed, date(inspection.installation_or_replacement_year, 7, 1))
         calculator = calculate_history_projection if short_rate_enabled else calculate_latest_installation_projection
         history_inputs = dict(history=short_histories.get(tube.tube_id, []),
@@ -1876,9 +1893,15 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
                                   int(master_spec.tube_count) if master_spec and master_spec.tube_count and master_spec.tube_count > 0 else None))
     registered_inspections = session.scalars(select(IrisInspection).where(
         IrisInspection.heat_exchanger_id == exchanger_id)).all()
-    summary['registered_inspection_count'] = len(registered_inspections)
+    if replacement:
+        current_inspections = [i for i in registered_inspections
+                               if is_current_installation_inspection(i.inspection_date, replacement)]
+    else:
+        current_inspections = registered_inspections
+    summary['registered_inspection_count'] = len(current_inspections)
+    summary['latest_replacement_date'] = replacement
     if not equipment_summary['latest_inspection_date']:
-        dated = [_effective_inspection_date(i) for i in registered_inspections if _effective_inspection_date(i)]
+        dated = [_effective_inspection_date(i) for i in current_inspections if _effective_inspection_date(i)]
         equipment_summary['latest_inspection_date'] = max(dated).date().isoformat() if dated else None
     if process and process.unit_code in ('PE', 'VCM1', 'VCM2'):
         from .application.sample_wall_loss import build_sample_estimate
@@ -1891,7 +1914,7 @@ def _remaining_life_projection(session, exchanger_id: int, equipment: Equipment,
         summary['sample_wall_loss_estimate'] = build_sample_estimate(
             result_rows, tubes_by_id, equipment, master_spec,
             threshold_percent=plugging_wall_loss_percent, inspections=sample_inspections, as_of=as_of_date,
-            limit_percent=summary['limit_percent'])
+            limit_percent=summary['limit_percent'], replacement=replacement)
     projection_by_tube = {item["tube_id"]: item for item in projections}
     defect_rows = []
     analysis_tube_rows = []
@@ -2103,8 +2126,13 @@ def inspection_detail(inspection_id: int) -> dict[str, Any] | None:
         providers = session.scalars(select(InspectionProvider).where(
             InspectionProvider.is_active.is_(True)
         ).order_by(InspectionProvider.provider_name)).all()
+        exchanger = session.get(HeatExchanger, row[0].heat_exchanger_id)
+        replacement = exchanger.latest_replacement_date
+        measured = row[0].inspection_date
         return {
             "master": row, "results": results, "issues": issues,
+            "pre_replacement": bool(replacement and measured
+                                    and not is_current_installation_inspection(measured, replacement)),
             "setup": setup, "execution": execution, "provider": provider,
             "personnel": personnel, "providers": providers,
         }
@@ -2229,7 +2257,8 @@ def tube_detail(tube_id: int) -> dict[str, Any] | None:
             ).all()
         historical_result_ids = {
             result.iris_tube_result_id for result, inspection, _scope in history
-            if not is_current_installation_inspection(_effective_inspection_date(inspection), row[3].install_date, row[0].installed_at)
+            if not is_current_installation_inspection(_effective_inspection_date(inspection), row[3].install_date,
+                                                      row[0].installed_at, row[2].latest_replacement_date)
         }
         degradation = [item for item in degradation if item.current_result_id not in historical_result_ids
                        and item.previous_result_id not in historical_result_ids]

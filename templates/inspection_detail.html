@@ -4,6 +4,7 @@
 {% block heading %}검사 상세{% endblock %}
 {% block actions %}<a class="button" href="{{ url_for('tube_inspection_history', exchanger_id=inspection.heat_exchanger_id) }}">튜브 검사이력</a><a class="button" href="{{ url_for('exchanger_detail', exchanger_id=inspection.heat_exchanger_id) }}">열교환기 이력</a>{% endblock %}
 {% block content %}
+{% if pre_replacement %}<p class="notice">전체 교체 전 검사 이력 · 현재 잔여수명 산정에서 제외됩니다.</p>{% endif %}
 <div class="summary-card"><div><p class="eyebrow">{{ inspection.report_date.strftime('%Y-%m-%d') if inspection.report_date else '검사일 미상' }}</p><h2>{{ equipment.equipment_code }} / {{ spec.exchanger_code if spec and spec.exchanger_code else '-' }} · {{ scope.scope_code if scope else 'ALL' }}</h2><p>{{ inspection.report_number or source.source_file }}</p></div><div class="summary-stats"><span>튜브 결과 <strong>{{ results|length }}</strong></span><span>검증 이슈 <strong>{{ issues|length }}</strong></span></div></div>
 <article class="panel"><div class="panel-head"><div><p class="eyebrow">Source report</p><h2>보고서 기본·공정 정보</h2></div><small>JSON 원문에서 구조화한 읽기 전용 정보</small></div>
   <dl class="details">

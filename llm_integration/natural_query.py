@@ -68,7 +68,7 @@ def execute_query(parsed: dict[str, Any], database: Path = DB_PATH) -> list[dict
           JOIN equipment e ON e.equipment_id=hx.equipment_id
           JOIN process_unit u ON u.unit_id=e.unit_id
           JOIN plant p ON p.plant_id=u.plant_id
-          LEFT JOIN iris_inspection i ON i.heat_exchanger_id=hx.heat_exchanger_id
+          LEFT JOIN active_iris_inspection i ON i.heat_exchanger_id=hx.heat_exchanger_id
                                      AND i.superseded_by_inspection_id IS NULL
           LEFT JOIN iris_tube_result r ON r.iris_inspection_id=i.iris_inspection_id
          WHERE 1=1

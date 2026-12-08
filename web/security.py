@@ -63,6 +63,8 @@ def register_security(app) -> None:
     endpoint_permissions['text_to_sql_model_job'] = 'TEXT_TO_SQL'
     endpoint_permissions['text_to_sql_export'] = 'TEXT_TO_SQL'
     endpoint_permissions['analysis_plugging'] = 'EXCHANGERS'
+    endpoint_permissions['exchanger_replacements'] = 'MAINTENANCE'
+    endpoint_permissions['inspection_management'] = 'INSPECTIONS'
     read_only_post_endpoints = {'text_to_sql_generate', 'text_to_sql_execute', 'text_to_sql_summarize', 'text_to_sql_export'}
     endpoint_permissions["api510_settings"] = endpoint_permissions.get("api510_management", "REMAINING_LIFE")
     pdf_review_endpoints = {"pdf_ocr_review_dashboard", "pdf_ocr_source", "pdf_ocr_approve"}
@@ -159,7 +161,7 @@ def register_security(app) -> None:
         g.audit_session_id = session['audit_session_id']
         if endpoint in pdf_review_endpoints and not profile["is_admin"]:
             abort(403)
-        if endpoint in {"users_admin", "database_monitor", "backup_manager", "data_entry_status", "imports", "access_logs", "access_logs_export"}:
+        if endpoint in {"users_admin", "database_monitor", "backup_manager", "data_entry_status", "imports", "access_logs", "access_logs_export", "exchanger_replacements", "inspection_management"}:
             if not profile["is_admin"]:
                 abort(403)
             return None

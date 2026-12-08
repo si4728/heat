@@ -34,7 +34,8 @@ class DataEntryStatusAccessTests(unittest.TestCase):
         self.assertNotIn('열교환기 주요 데이터 입력률',dashboard)
         self.assertNotIn('Tube 주요 데이터 입력률',dashboard)
         self.assertNotIn('열린 품질 이슈',dashboard)
-        self.assertIn('/master-data/data-entry-status',dashboard)
+        settings=dashboard.split('id="administrator-settings"',1)[1].split('</details>',1)[0]
+        self.assertNotIn('href="/master-data/data-entry-status"',settings)
 
     def test_non_admin_direct_access_and_menu_hidden(self):
         profile=dict(self.profile,is_admin=False)
@@ -47,14 +48,14 @@ class DataEntryStatusAccessTests(unittest.TestCase):
                 html=render_template('base.html')
                 self.assertNotIn('/master-data/data-entry-status',html)
 
-    def test_pdf_review_is_admin_only_under_settings(self):
+    def test_pdf_review_is_admin_only_and_absent_from_menus(self):
         c=self.client()
         r=c.get('/imports/pdf-review')
         self.assertEqual(r.status_code,200)
         html=r.get_data(as_text=True)
         settings=html.split('id="administrator-settings"',1)[1].split('</details>',1)[0]
         management=html.split('id="general-navigation"',1)[1].split('</nav>',1)[0]
-        self.assertIn('href="/imports/pdf-review"',settings)
+        self.assertNotIn('href="/imports/pdf-review"',settings)
         self.assertNotIn('href="/imports/pdf-review"',management)
         profile=dict(self.profile,is_admin=False)
         with patch('iris2.services.user_access_profile',return_value=profile):
@@ -95,14 +96,14 @@ class DataEntryStatusAccessTests(unittest.TestCase):
         pdf.close()
         self.assertEqual(self.app.test_client().get(url.split('#')[0]).status_code,302)
 
-    def test_json_import_is_admin_only_under_settings(self):
+    def test_json_import_is_admin_only_and_absent_from_menus(self):
         c=self.client()
         r=c.get('/imports')
         self.assertEqual(r.status_code,200)
         html=r.get_data(as_text=True)
         settings=html.split('id="administrator-settings"',1)[1].split('</details>',1)[0]
         management=html.split('id="general-navigation"',1)[1].split('</nav>',1)[0]
-        self.assertIn('href="/imports"',settings)
+        self.assertNotIn('href="/imports"',settings)
         self.assertNotIn('href="/imports"',management)
         self.assertIn('id="administrator-settings"',html)
         profile=dict(self.profile,is_admin=False)

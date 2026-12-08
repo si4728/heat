@@ -34,7 +34,7 @@ def inspections(exchanger_id: int) -> list[dict]:
         return [dict(row) for row in connection.execute("""SELECT i.iris_inspection_id,
             i.report_number, i.inspection_date, i.report_date, i.source_document_id,
             COALESCE(i.inspection_date,i.report_date) AS effective_date
-            FROM iris_inspection i JOIN heat_exchanger hx ON hx.heat_exchanger_id=i.heat_exchanger_id
+            FROM active_iris_inspection i JOIN heat_exchanger hx ON hx.heat_exchanger_id=i.heat_exchanger_id
             JOIN equipment e ON e.equipment_id=hx.equipment_id
             JOIN process_unit u ON u.unit_id=e.unit_id
             WHERE hx.heat_exchanger_id=? AND u.unit_code IN ('PE','VCM1','VCM2')

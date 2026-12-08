@@ -74,7 +74,7 @@ def _matched_result_ids(database_path: str | Path, target_year: int) -> set[int]
         SELECT a.current_result_id
         FROM tube_degradation_assessment a
         JOIN iris_tube_result r ON r.iris_tube_result_id = a.current_result_id
-        JOIN iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
+        JOIN active_iris_inspection i ON i.iris_inspection_id = r.iris_inspection_id
         WHERE a.confidence = 'POSITION_MATCHED'
           AND YEAR(COALESCE(i.inspection_date, i.report_date)) = ?
     """
