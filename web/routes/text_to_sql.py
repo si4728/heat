@@ -24,6 +24,7 @@ from iris2.application.text_to_sql_export import ExportStore, workbook
 from iris2.application.text_to_sql_equipment_history import HistoryNotReady
 from iris2.llm_integration.question_language import normalize
 from iris2.application import text_to_sql_usage_log as usage_log
+from iris2.application import text_to_sql_access as audit_query
 from iris2.application.model_queue import ModelQueue, QueueFull
 from iris2.hx_configuration import APP_DIR
 from iris2.llm_integration.text_to_sql import (
@@ -46,6 +47,13 @@ def register_routes(app):
             entry=exports.get(body().get('key'),profile['user_id'])
             signed=entry['signed']
             signed_usage(signed)
+            if signed.get('query_kind') == audit_query.KIND:
+                if not profile.get('is_admin'):
+                    raise PermissionError('사용자 접근 이력은 관리자만 조회할 수 있습니다.')
+                usage_record()['result']=dict(result_count=len(entry['result']['rows']),format='xlsx')
+                return send_file(workbook(entry),as_attachment=True,
+                    download_name='text-to-sql-access-audit.xlsx',
+                    mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             record_scopes(signed.get('export_scopes',[]))
             if signed.get('query_kind')=='equipment_analysis' and not all(
                     services.user_can(profile,key) for key in ('REMAINING_LIFE','EXCHANGERS')):
@@ -141,7 +149,8 @@ def register_routes(app):
             dict(question=signed.get('question'), exchanger_id=signed.get('exchanger_id'),
                  inspection_id=signed.get('inspection_id'))))
         record['query_kind'] = signed.get('query_kind', 'tube_analysis')
-        usage_log.proposal_context(record, signed.get('proposal'))
+        if record['query_kind'] != audit_query.KIND:
+            usage_log.proposal_context(record, signed.get('proposal'))
         pairs = signed.get('scopes') or ([(signed['exchanger_id'], signed['inspection_id'])]
             if 'exchanger_id' in signed else [])
         record_scopes([dict(equipment=dict(heat_exchanger_id=i),
@@ -184,7 +193,7 @@ def register_routes(app):
 
     @app.get('/inspections/text-to-sql')
     def text_to_sql():
-        authorize()
+        profile = authorize()
         try:
             equipment = analysis.catalog()
             error = None
@@ -202,7 +211,8 @@ def register_routes(app):
             else:
                 detail = '관리자에게 MariaDB 연결과 Text-to-SQL 전용 읽기 계정 설정을 확인해 달라고 요청하세요.'
             equipment, error = [], '설비 목록을 불러올 수 없습니다. ' + detail
-        response = app.make_response(render_template('text_to_sql.html', equipment=equipment, catalog_error=error))
+        response = app.make_response(render_template('text_to_sql.html', equipment=equipment, catalog_error=error,
+                                                     can_query_access=bool(profile.get('is_admin'))))
         response.headers['Cache-Control'] = 'no-store'
         return response
 
@@ -227,6 +237,18 @@ def register_routes(app):
             question = data.get('question')
             if not isinstance(question, str) or not 1 <= len(question.strip()) <= 500:
                 raise QueryRejected('질문은 1~500자로 입력하세요.')
+            if audit_query.matches(question):
+                record.update(query_kind=audit_query.KIND, input=dict(question='사용자 접근 이력 조회', selection={}))
+                if not profile.get('is_admin'):
+                    raise PermissionError('사용자 접근 이력은 관리자만 조회할 수 있습니다.')
+                options = audit_query.settings(question)
+                proposal = audit_query.proposal(options)
+                interpretation = audit_query.describe(options)
+                token = serializer().dumps(dict(actor=profile['user_id'], query_kind=audit_query.KIND,
+                    settings=options, question=question, interpretation=interpretation,
+                    usage_id=record['usage_id'], usage_input=record['input']))
+                return jsonify(query_kind=audit_query.KIND, proposal=proposal, token=token,
+                               interpretation=interpretation)
             if text_to_sql_help.matches(question):
                 record['query_kind'] = 'help'
                 return jsonify(text_to_sql_help.response())
@@ -390,6 +412,12 @@ def register_routes(app):
             if signed['actor'] != profile['user_id']:
                 raise PermissionError('다른 사용자가 생성한 SQL은 실행할 수 없습니다.')
             signed_usage(signed)
+            if signed.get('query_kind') == audit_query.KIND:
+                if not profile.get('is_admin'):
+                    raise PermissionError('사용자 접근 이력은 관리자만 조회할 수 있습니다.')
+                result = audit_query.execute(signed['settings'])
+                record['result'] = {key: result[key] for key in ('result_count', 'limit_reached')}
+                return completed(result, signed)
             if signed.get('query_kind') == 'equipment_analysis':
                 if not all(services.user_can(profile,key) for key in ('REMAINING_LIFE','EXCHANGERS')):
                     raise PermissionError('열교환기·잔여수명 조회 권한이 필요합니다.')

@@ -24,6 +24,8 @@
   let token = null, busy = false, inspectionRequest = 0, exportKey = null;
   let summaryToken = null, resultVersion = 0;
   const labels = {
+    occurred_at:'발생 시각 (한국시간)', username:'사용자 ID', event_type:'이벤트',
+    result:'결과', reason:'사유', endpoint:'화면·API', status_code:'HTTP 상태', event_count:'건수',
     tube_no:'튜브번호', bundle_code:'번들', heat_exchanger_id:'열교환기 ID', unit_code:'공정', equipment_tag:'설비 Tag',
     equipment_code:'열교환기 코드', equipment_name:'설비명', inspection_count:'IRIS 검사 횟수',
     latest_inspection_date:'최근 검사일', exchanger_count:'열교환기 수 (대)',
@@ -79,6 +81,7 @@
   const selectedIds = () => [...el('equipment').querySelectorAll('input:checked')].map(i => Number(i.value));
   const selectedUnits = () => [...el('units').querySelectorAll('input:checked')].map(i => i.value);
   let scopeReady = false;
+  const accessQuestion = () => /로그\s*(?:인|온|아웃)|(?:화면|사용자)\s*접근|접속\s*(?:이력|기록|로그|횟수|건수)|사용자\s*로그/i.test(el('question').value);
   const helpQuestion = () => /^(?:도움말(?:\s*(?:알려\s*줘(?:요)?|보여\s*줘(?:요)?|알려\s*주세요|보여\s*주세요))?|사용법|예시\s*질문|샘플(?:\s*질문)?|help)[.!?。？！]*$/i.test(el('question').value.trim());
   const reportQuestion = () => /pdf|보고서|report/i.test(el('question').value) && !/요약|감육|두께|순위|횟수|통계|비교/.test(el('question').value);
   const fluidQuestion = () => /유체|fluid/i.test(el('question').value);
@@ -89,10 +92,11 @@
   function setBusy(value, generating = false) {
     busy = value;
     root.querySelectorAll('#sql-equipment input, #sql-units input, #sql-mode, #sql-result-unit, #sql-filter, #sql-select-visible, #sql-clear-selection').forEach(control => { control.disabled = value; });
-    el('inspection').disabled = value || equipmentQuestion() || fluidQuestion() || frequencyQuestion() || el('mode').value !== 'equipment' || selectedIds().length !== 1 || !scopeReady;
+    el('inspection').disabled = value || accessQuestion() || equipmentQuestion() || fluidQuestion() || frequencyQuestion() || el('mode').value !== 'equipment' || selectedIds().length !== 1 || !scopeReady;
     el('question').disabled = value;
     root.querySelectorAll('[data-question]').forEach(b => { b.disabled = value; });
-    el('generate').disabled = value || (!scopeReady && !equipmentQuestion() && !frequencyQuestion() && !groupedCountQuestion() && !helpQuestion() && !reportQuestion() && !fluidQuestion());
+    el('generate').disabled = value || (accessQuestion() ? root.dataset.accessAudit !== 'true' :
+      !scopeReady && !equipmentQuestion() && !frequencyQuestion() && !groupedCountQuestion() && !helpQuestion() && !reportQuestion() && !fluidQuestion());
     el('execute').disabled = value || !token;
     root.setAttribute('aria-busy', String(value));
     el('generate-spinner').toggleAttribute('hidden', !(value && generating));
@@ -172,6 +176,9 @@
   function questionChanged() {
     reset(); setBusy(false);
     if (helpQuestion()) el('generate-status').textContent = 'SQL 생성 버튼을 누르면 예시 질문과 사용 방법을 표시합니다.';
+    else if (accessQuestion()) el('generate-status').textContent = root.dataset.accessAudit === 'true'
+      ? '관리자 접근 이력 · 설비 선택 없이 사용자 ID와 기간을 지정할 수 있습니다.'
+      : '사용자 접근 이력은 관리자만 조회할 수 있습니다.';
     else if (fluidQuestion()) el('generate-status').textContent = '현재 사양의 유체명별 설비 수·목록 · 기본 Shell·Tube 측별 구분 · 범위 미선택 시 PE·VCM1·VCM2 전체';
     else if (reportQuestion()) el('generate-status').textContent = '검사 보고서 PDF 조회 · 설비 코드 또는 선택 범위 기준 · 연도 입력 가능 · 기간 생략 시 전체 검사 이력';
     else if (frequencyQuestion()) el('generate-status').textContent = 'IRIS 검사 횟수 순위 · 기간 입력 가능 · 기간 생략 시 설비 최근 5년 / 튜브 전체 이력 · 범위 미선택 시 PE·VCM1·VCM2 전체';
@@ -230,6 +237,10 @@
       el('parameters').textContent = JSON.stringify(payload.proposal.parameters);
       el('copy').disabled = false;
       el('generate-status').textContent = 'SQL 검증 완료. 내용을 확인한 뒤 실행하세요.';
+      if (payload.query_kind === 'access_audit') {
+        el('result-scope').textContent = payload.interpretation;
+        return;
+      }
       if (payload.query_kind === 'equipment_analysis') {
         const unitLabel={team:'생산팀별 1행',inspection:'검사 회차별 1행'}[payload.settings.result_unit] || '열교환기별 1행';
         el('result-scope').textContent = `${payload.equipment_list.length}대 범위 · ${unitLabel} · ${payload.settings.description || '수명·권고일은 현재 분석 화면의 기본 계산값 · 조건과 상위 개수는 분석값을 결합한 뒤 적용'}`;
@@ -271,7 +282,7 @@
       const table = el('result-table'), head = table.querySelector('thead'), body = table.querySelector('tbody');
       head.replaceChildren(); body.replaceChildren();
       const resultColumns = result.columns || Object.keys(result.rows[0] || {});
-      const columns = ['wall_loss_exchanger_count','fluid_grouping','equipment_analysis'].includes(result.query_kind) ? resultColumns : ['equipment_code', ...resultColumns.filter(column => column !== 'equipment_code')], header = document.createElement('tr');
+      const columns = ['wall_loss_exchanger_count','fluid_grouping','equipment_analysis','access_audit'].includes(result.query_kind) ? resultColumns : ['equipment_code', ...resultColumns.filter(column => column !== 'equipment_code')], header = document.createElement('tr');
       const combinedSummary = (result.scopes || []).length > 1 && result.rows.every(row => row.heat_exchanger_id == null);
       const numeric = new Set(columns.filter(column => result.rows.some(row => typeof row[column] === 'number')));
       columns.forEach(column => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = column === 'equipment_code' && combinedSummary ? '열교환기 코드 (집계 대상)' : labels[column] || column; if (numeric.has(column)) th.className = 'sql-number'; header.append(th); });
@@ -297,6 +308,12 @@
       el('result-count').textContent = `${result.result_count.toLocaleString('ko-KR')}행`;
       el('execute-status').textContent = '조회가 완료되었습니다.';
       el('result-note').textContent = `${result.limit_reached ? '100행 제한에 도달했습니다. 조건을 좁혀 조회하세요. · ' : ''}결측값은 —로 표시합니다. 평균 감육률은 유효 Tube의 산술평균입니다. · 조회 ${new Date(result.generated_at).toLocaleString('ko-KR')}`;
+      if (result.query_kind === 'access_audit') {
+        el('empty').textContent = '조건에 맞는 사용자 접근 이력이 없습니다.';
+        el('result-note').textContent = result.limit_reached ? '최대 100행입니다. 기간 또는 사용자 조건을 좁혀 주세요.' : '사용자 접근 감사 기록 · 한국시간';
+        charts?.clear('사용자 접근 이력은 위 표에서 확인하세요.');
+        return;
+      }
       if (result.query_kind === 'inspection_frequency') {
         el('empty').textContent = '선택 범위와 기간에 해당하는 IRIS 검사 이력이 없습니다.';
         el('result-note').textContent = result.period.target === 'tube'

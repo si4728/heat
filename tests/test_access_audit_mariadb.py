@@ -123,6 +123,68 @@ class AccessAuditMariaDBTests(unittest.TestCase):
             count=conn.scalar(select(text('COUNT(*)')).select_from(AccessAuditEvent).where(AccessAuditEvent.result=='DENIED'))
         self.assertGreaterEqual(count,2)
 
+    def test_text_to_sql_audit_queries_are_admin_only_and_use_real_events(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        admin, reader = self.client(1), self.client(2)
+        for key in ('TEXT_TO_SQL', 'INSPECTIONS'):
+            with Session(self.engine) as session:
+                session.add(UserScreenPermission(user_id=2,screen_key=key,can_view=True,can_edit=False))
+                session.commit()
+            self.addCleanup(self.remove_audit_permission, key)
+        admin.get('/')
+        admin.get('/')
+        with patch('iris2.web.routes.text_to_sql.analysis.catalog', return_value=[]):
+            page = admin.get('/inspections/text-to-sql')
+            self.assertIn('사용자별 화면 접근 건수',page.get_data(as_text=True))
+            self.assertNotIn('사용자별 화면 접근 건수',
+                             reader.get('/inspections/text-to-sql').get_data(as_text=True))
+        prefix = '/inspections/text-to-sql/'
+        headers = {'X-CSRF-Token':'audit-test-csrf'}
+        question = '오늘 audit1@example.com 사용자별 화면 접근 건수'
+        denied = reader.post(prefix+'generate',json=dict(question=question),headers=headers)
+        self.assertEqual(denied.status_code,403,denied.json)
+        preview = admin.post(prefix+'generate',json=dict(question=question),headers=headers)
+        self.assertEqual(preview.status_code,200,preview.json)
+        payload = preview.json
+        self.assertNotIn('audit1@example.com',payload['proposal']['sql'])
+        self.assertIn('audit1@example.com',payload['proposal']['parameters'])
+        token = payload['token']
+        self.assertEqual(reader.post(prefix+'execute',json=dict(token=token),headers=headers).status_code,403)
+        executed = admin.post(prefix+'execute',json=dict(token=token),headers=headers)
+        self.assertEqual(executed.status_code,200,executed.json)
+        result = executed.json['result']
+        self.assertEqual(result['columns'],['username','event_count'])
+        self.assertEqual(result['rows'][0]['username'],'audit1@example.com')
+        self.assertGreaterEqual(result['rows'][0]['event_count'],2)
+        export_key = result['export_key']
+        exported = admin.post(prefix+'export',json=dict(key=export_key),headers=headers)
+        self.assertEqual(exported.status_code,200)
+        workbook = load_workbook(BytesIO(exported.data))
+        self.assertEqual(workbook.active['A10'].value,'audit1@example.com')
+        detail = admin.post(prefix+'generate',json=dict(question='오늘 audit1@example.com 화면 접근 이력'),
+                            headers=headers)
+        self.assertEqual(detail.status_code,200,detail.json)
+        detail_result = admin.post(prefix+'execute',json=dict(token=detail.json['token']),headers=headers)
+        self.assertEqual(detail_result.status_code,200,detail_result.json)
+        row = detail_result.json['result']['rows'][0]
+        self.assertEqual(row['event_type'],'화면·API 접근')
+        self.assertTrue(row['occurred_at'].endswith('+09:00'))
+        self.assertNotIn('client_ip',row)
+        self.assertNotIn('audit_session_id',row)
+        profile = services.user_access_profile(1)
+        profile.update(is_admin=False,permissions={
+            key:dict(can_view=True,can_edit=False) for key in ('TEXT_TO_SQL','INSPECTIONS')})
+        with patch('iris2.services.user_access_profile',return_value=profile):
+            self.assertEqual(admin.post(prefix+'execute',json=dict(token=token),headers=headers).status_code,403)
+            self.assertEqual(admin.post(prefix+'export',json=dict(key=export_key),headers=headers).status_code,403)
+
+    def remove_audit_permission(self, key):
+        with self.engine.begin() as connection:
+            connection.execute(UserScreenPermission.__table__.delete().where(
+                UserScreenPermission.user_id==2,UserScreenPermission.screen_key==key))
+
     def test_append_only_guards_and_idempotent_migration(self):
         self.client(1).get('/')
         with database.get_engine().connect() as conn:

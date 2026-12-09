@@ -42,7 +42,9 @@ class ExportStore:
             return deepcopy(entry)
 
 
-LABELS={'team_code':'생산팀','unit_code':'공정','exchanger_code':'설비 코드',
+LABELS={'occurred_at':'발생 시각 (한국시간)','username':'사용자 ID','event_type':'이벤트',
+        'result':'결과','reason':'사유','endpoint':'화면·API','status_code':'HTTP 상태','event_count':'건수',
+        'team_code':'생산팀','unit_code':'공정','exchanger_code':'설비 코드',
         'equipment_code':'설비 코드','equipment_tag':'설비 Tag','equipment_name':'설비명',
         'latest_inspection_date':'최근 검사일','maximum_loss':'최대 감육률 (%)',
         'remaining_display':'예상 잔여수명','remaining_life_years':'예상 잔여수명 (년)',

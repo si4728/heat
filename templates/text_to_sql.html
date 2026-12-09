@@ -4,6 +4,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='text-to-sql.css', v='20261126-advanced-1') }}">{% endblock %}
 {% block content %}
 <div class="text-sql" id="text-sql" data-csrf="{{ csrf_token }}"
+     data-access-audit="{{ 'true' if can_query_access else 'false' }}"
      data-inspections-url="{{ url_for('text_to_sql_inspections') }}"
      data-generate-url="{{ url_for('text_to_sql_generate') }}"
      data-execute-url="{{ url_for('text_to_sql_execute') }}"
@@ -64,6 +65,10 @@
             <button type="button" data-question="IRIS 적용 대상인데 최근 5년간 검사 이력이 없는 열교환기는?">최근 5년 무검사</button>
             <button type="button" data-question="Tube 재질이 Cu-Ni인 열교환기 중 최대 감육률 상위 10대">Cu-Ni 감육 순위</button>
             <button type="button" data-question="E-106의 검사 회차별 최대 감육률과 Plugging 수량 추이를 보여줘">E-106 회차별 추이</button>
+            {% if can_query_access %}
+            <button type="button" data-question="최근 7일 로그인 실패 이력을 보여줘">로그인 실패 이력</button>
+            <button type="button" data-question="오늘 사용자별 화면 접근 건수를 보여줘">사용자별 화면 접근 건수</button>
+            {% endif %}
           </div>
           <div class="sql-actions"><button id="sql-generate" class="button primary" type="submit" disabled><svg id="sql-generate-spinner" class="sql-wait-spinner" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" hidden><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="42 15"/></svg>SQL 생성</button><span id="sql-generate-status" role="status" aria-live="polite">교환기 또는 공정을 선택하세요.</span></div>
           <p class="sql-result-note">모델 요청은 접수 순서대로 1건씩 처리합니다. 최대 3건까지 대기하며, 대기열이 가득 차면 나중에 다시 이용해 주세요.</p>
@@ -115,4 +120,4 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for('static', filename='text-to-sql-links.js', v='20261127-enhancements-1') }}"></script><script defer src="{{ url_for('static', filename='text-to-sql-charts.js', v='20261126-advanced-1') }}"></script><script defer src="{{ url_for('static', filename='text-to-sql.js', v='20261128-steam-note-1') }}"></script>{% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', filename='text-to-sql-links.js', v='20261127-enhancements-1') }}"></script><script defer src="{{ url_for('static', filename='text-to-sql-charts.js', v='20261126-advanced-1') }}"></script><script defer src="{{ url_for('static', filename='text-to-sql.js', v='20261210-access-audit-1') }}"></script>{% endblock %}
