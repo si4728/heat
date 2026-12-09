@@ -21,16 +21,16 @@ IRIS2 설치 폴더에서 아래 명령을 실행합니다. 처음 설치하는 
 
 | 문서 | 확인할 내용 |
 |---|---|
-| [i-HMS 운영 매뉴얼](docsx/USER_MANUAL.md) | 업무 메뉴, 검사 회차 관리, 열교환기 전체 교체 이력, 접속 및 장애 확인 |
+| [i-HMS 운영 매뉴얼](readme/USER_MANUAL.md) | 업무 메뉴, 검사 회차 관리, 열교환기 전체 교체 이력, 접속 및 장애 확인 |
 | [시작·종료 안내](START.MD) | 서버 시작, 상태 확인, 웹 서버와 MariaDB의 정상 종료 |
 | [코드 유지보수 안내](코드유지보스.MD) | 작업 환경, 주요 코드 경로, 환경설정, Codex·Claude Code 사용 |
 | [MariaDB 자동 백업](MARIADB_BACKUP.md) | 실행 주기와 요일, 보관 개수, 자동 삭제 기준 |
-| [운영 필수 파일 및 정리](docsx/PRODUCTION_REQUIRED_FILES_AND_CLEANUP_20261117.md) | 운영에 필요한 파일과 정리 후보 |
-| [운영 DB 변경 점검](docsx/DB_CHANGE_PRODUCTION_CHECK_20261120.md) | 운영 DB 변경 전후 확인 항목 |
+| [운영 필수 파일 및 정리](readme/PRODUCTION_REQUIRED_FILES_AND_CLEANUP_20261117.md) | 운영에 필요한 파일과 정리 후보 |
+| [운영 DB 변경 점검](readme/DB_CHANGE_PRODUCTION_CHECK_20261120.md) | 운영 DB 변경 전후 확인 항목 |
 
 ## 개발 및 변경 관리
 
-코드 변경 전 [개발 규칙](AGENTS.md), [애플리케이션 경계](APPLICATION_BOUNDARY.md), [MariaDB 개발 계획](docsx/MARIADB_DEVELOPMENT_PLAN.md)을 읽습니다. 운영 PC와 개발 PC 간 소스 반영 절차는 [2대 PC GitHub 작업 흐름](docsx/TWO_PC_GITHUB_WORKFLOW.md)을 따릅니다.
+코드 변경 전 [개발 규칙](AGENTS.md), [애플리케이션 경계](APPLICATION_BOUNDARY.md), [MariaDB 개발 계획](readme/MARIADB_DEVELOPMENT_PLAN.md)을 읽습니다. 운영 PC와 개발 PC 간 소스 반영 절차는 [2대 PC GitHub 작업 흐름](readme/TWO_PC_GITHUB_WORKFLOW.md)을 따릅니다.
 
 ## 개발 및 운영 반영 현황 · 2026-12-09
 
@@ -44,6 +44,6 @@ IRIS2 설치 폴더에서 아래 명령을 실행합니다. 처음 설치하는 
 | 관리자 메뉴 | 사용자·권한, 조직 코드·기준값, 검사 관리, DB 점검·백업으로 구성됩니다. JSON 로드, PDF·OCR 검토, 품질 이슈, 데이터 입력 현황은 메뉴에서 숨겼으며 직접 경로는 기존 권한 검사를 적용합니다. |
 | 서버 운영 | 로그인과 화면 접근 이력, 사용량 표시 옵션, MariaDB 상태 점검과 자동 백업을 제공합니다. |
 
-12월 9일 검사 회차 마이그레이션과 Text-to-SQL 조회 권한을 운영 DB에 적용했습니다. 적용 후 기존 검사 건수, 대시보드 조회, 전용 계정의 뷰 조회를 확인했습니다. 다른 설치 환경에서 배포할 때는 [MariaDB 개발 계획의 배포 절차](docsx/MARIADB_DEVELOPMENT_PLAN.md#검사-회차-및-전체-교체-이력-배포)를 따릅니다.
+12월 9일 검사 회차 마이그레이션과 Text-to-SQL 조회 권한을 운영 DB에 적용했습니다. 적용 후 기존 검사 건수, 대시보드 조회, 전용 계정의 뷰 조회를 확인했습니다. 다른 설치 환경에서 배포할 때는 [MariaDB 개발 계획의 배포 절차](readme/MARIADB_DEVELOPMENT_PLAN.md#검사-회차-및-전체-교체-이력-배포)를 따릅니다.
 
 격리 MariaDB 회귀에서 Python 707건과 JavaScript 14건이 통과했습니다. PE·VCM1·VCM2 JSON 사본의 미리보기, 적재, 중복 차단, 품질 이슈 종결·재조회를 확인했습니다. 현장 PDF 판독·승인, AE-502 검사·번들 식별, API 510 공학 승인과 ML 전문가 라벨 수집은 후속 확인 대상입니다.
