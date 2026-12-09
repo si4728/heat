@@ -26,6 +26,8 @@
   const labels = {
     occurred_at:'발생 시각 (한국시간)', username:'사용자 ID', event_type:'이벤트',
     result:'결과', reason:'사유', endpoint:'화면·API', status_code:'HTTP 상태', event_count:'건수',
+    menu:'메뉴', hour:'시간대 (한국시간)', account_role:'역할', account_status:'계정 상태',
+    view_screens:'조회 가능 화면', edit_screens:'수정 가능 화면',
     tube_no:'튜브번호', bundle_code:'번들', heat_exchanger_id:'열교환기 ID', unit_code:'공정', equipment_tag:'설비 Tag',
     equipment_code:'열교환기 코드', equipment_name:'설비명', inspection_count:'IRIS 검사 횟수',
     latest_inspection_date:'최근 검사일', exchanger_count:'열교환기 수 (대)',
@@ -81,7 +83,8 @@
   const selectedIds = () => [...el('equipment').querySelectorAll('input:checked')].map(i => Number(i.value));
   const selectedUnits = () => [...el('units').querySelectorAll('input:checked')].map(i => i.value);
   let scopeReady = false;
-  const accessQuestion = () => /로그\s*(?:인|온|아웃)|(?:화면|사용자)\s*접근|접속\s*(?:이력|기록|로그|횟수|건수)|사용자\s*로그/i.test(el('question').value);
+  const accessPattern = root.dataset.accessQuestionPattern ? new RegExp(root.dataset.accessQuestionPattern, 'i') : null;
+  const accessQuestion = () => Boolean(accessPattern?.test(el('question').value));
   const helpQuestion = () => /^(?:도움말(?:\s*(?:알려\s*줘(?:요)?|보여\s*줘(?:요)?|알려\s*주세요|보여\s*주세요))?|사용법|예시\s*질문|샘플(?:\s*질문)?|help)[.!?。？！]*$/i.test(el('question').value.trim());
   const reportQuestion = () => /pdf|보고서|report/i.test(el('question').value) && !/요약|감육|두께|순위|횟수|통계|비교/.test(el('question').value);
   const fluidQuestion = () => /유체|fluid/i.test(el('question').value);
@@ -309,9 +312,9 @@
       el('execute-status').textContent = '조회가 완료되었습니다.';
       el('result-note').textContent = `${result.limit_reached ? '100행 제한에 도달했습니다. 조건을 좁혀 조회하세요. · ' : ''}결측값은 —로 표시합니다. 평균 감육률은 유효 Tube의 산술평균입니다. · 조회 ${new Date(result.generated_at).toLocaleString('ko-KR')}`;
       if (result.query_kind === 'access_audit') {
-        el('empty').textContent = '조건에 맞는 사용자 접근 이력이 없습니다.';
-        el('result-note').textContent = result.limit_reached ? '최대 100행입니다. 기간 또는 사용자 조건을 좁혀 주세요.' : '사용자 접근 감사 기록 · 한국시간';
-        charts?.clear('사용자 접근 이력은 위 표에서 확인하세요.');
+        el('empty').textContent = '조건에 맞는 사용자 이력 또는 권한 정보가 없습니다.';
+        el('result-note').textContent = result.limit_reached ? '최대 100행입니다. 기간 또는 사용자 조건을 좁혀 주세요.' : result.filter_description;
+        charts?.clear('사용자 이용 현황과 권한은 위 표에서 확인하세요.');
         return;
       }
       if (result.query_kind === 'inspection_frequency') {

@@ -173,6 +173,40 @@ class AccessAuditMariaDBTests(unittest.TestCase):
         self.assertTrue(row['occurred_at'].endswith('+09:00'))
         self.assertNotIn('client_ip',row)
         self.assertNotIn('audit_session_id',row)
+        for question, column in (
+            ('최근 7일 가장 많이 사용하는 메뉴는?', 'menu'),
+            ('최근 7일 가장 많이 사용하는 사용자는?', 'username'),
+            ('최근 7일 사용 시간대 순위를 보여줘', 'hour'),
+        ):
+            preview = admin.post(prefix+'generate',json=dict(question=question),headers=headers)
+            self.assertEqual(preview.status_code,200,preview.json)
+            response = admin.post(prefix+'execute',json=dict(token=preview.json['token']),headers=headers)
+            self.assertEqual(response.status_code,200,response.json)
+            rows = response.json['result']['rows']
+            self.assertTrue(rows)
+            self.assertTrue(all(set(row) == {column, 'event_count'} for row in rows))
+            self.assertEqual([row['event_count'] for row in rows],
+                             sorted((row['event_count'] for row in rows), reverse=True))
+            if column == 'menu':
+                self.assertIn('대시보드',[row['menu'] for row in rows])
+            if column == 'hour':
+                self.assertRegex(rows[0]['hour'],r'^\d\d:00–\d\d:59$')
+        permission = admin.post(prefix+'generate',json=dict(question='audit2@example.com의 권한을 조회해 줘'),
+                                headers=headers)
+        self.assertEqual(permission.status_code,200,permission.json)
+        self.assertNotIn('password_hash',permission.json['proposal']['sql'])
+        permission_token = permission.json['token']
+        permissions = admin.post(prefix+'execute',json=dict(token=permission_token),headers=headers)
+        self.assertEqual(permissions.status_code,200,permissions.json)
+        permission_row, = permissions.json['result']['rows']
+        self.assertEqual(permission_row['username'],'audit2@example.com')
+        self.assertEqual(permission_row['account_status'],'활성')
+        self.assertIn('대시보드',permission_row['view_screens'])
+        self.assertIsNone(permission_row['edit_screens'])
+        self.assertEqual(reader.post(prefix+'generate',json=dict(question='사용자별 권한 조회'),
+                                     headers=headers).status_code,403)
+        self.assertEqual(reader.post(prefix+'execute',json=dict(token=permission_token),
+                                     headers=headers).status_code,403)
         profile = services.user_access_profile(1)
         profile.update(is_admin=False,permissions={
             key:dict(can_view=True,can_edit=False) for key in ('TEXT_TO_SQL','INSPECTIONS')})

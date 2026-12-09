@@ -44,6 +44,8 @@ class ExportStore:
 
 LABELS={'occurred_at':'발생 시각 (한국시간)','username':'사용자 ID','event_type':'이벤트',
         'result':'결과','reason':'사유','endpoint':'화면·API','status_code':'HTTP 상태','event_count':'건수',
+        'menu':'메뉴','hour':'시간대 (한국시간)','account_role':'역할','account_status':'계정 상태',
+        'view_screens':'조회 가능 화면','edit_screens':'수정 가능 화면',
         'team_code':'생산팀','unit_code':'공정','exchanger_code':'설비 코드',
         'equipment_code':'설비 코드','equipment_tag':'설비 Tag','equipment_name':'설비명',
         'latest_inspection_date':'최근 검사일','maximum_loss':'최대 감육률 (%)',

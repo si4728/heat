@@ -212,7 +212,8 @@ def register_routes(app):
                 detail = '관리자에게 MariaDB 연결과 Text-to-SQL 전용 읽기 계정 설정을 확인해 달라고 요청하세요.'
             equipment, error = [], '설비 목록을 불러올 수 없습니다. ' + detail
         response = app.make_response(render_template('text_to_sql.html', equipment=equipment, catalog_error=error,
-                                                     can_query_access=bool(profile.get('is_admin'))))
+                                                     can_query_access=bool(profile.get('is_admin')),
+                                                     access_question_pattern=audit_query.QUESTION_PATTERN))
         response.headers['Cache-Control'] = 'no-store'
         return response
 
