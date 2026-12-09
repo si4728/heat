@@ -1,34 +1,49 @@
-# IRIS2 MariaDB application
+# IRIS2 운영 및 유지보수 안내
 
-GitHub checkout: clone this repository into a directory named `iris2`.
-Production and development PCs share source through GitHub; see
-[two-PC workflow](docs/TWO_PC_GITHUB_WORKFLOW.md) before editing or updating either PC.
-For production startup dependencies and cleanup decisions, see
-[required files and cleanup guidance](docs/PRODUCTION_REQUIRED_FILES_AND_CLEANUP_20261117.md).
-The database snapshot and restore instructions are in
-[database_snapshot](database_snapshot/README.md). Application login passwords
-are disabled in the published snapshot and must be reset locally after restore.
-Raw source JSON and PDF evidence are excluded from this public upload.
-Latest automated verification: [2026-10-26](verification/20261026/RECHECK.md).
+IRIS2는 Windows에서 독립적으로 실행하는 MariaDB 기반 열교환기 검사·분석 애플리케이션입니다. 기본 웹 접속 주소는 `http://127.0.0.1:4824/`이며 로컬 MariaDB 포트는 `3307`입니다.
 
-Independent development root: C:/access/heat/iris2. Original iris is preserved.
+## 빠른 실행
 
-Run `./setup.ps1`, configure `config/database.conf`, then `./run.ps1`. Direct Python and PowerShell launchers use the same config file.
-`run.cmd` and `run.ps1` start the existing independent local MariaDB instance and wait for it before starting the web server. `-HealthCheck` only checks the current state. Direct `server.py` execution requires MariaDB to be started separately with `./start_mariadb.ps1`.
-Open http://127.0.0.1:4824. Missing MariaDB returns health HTTP 503, never a SQLite fallback.
-The installed local MariaDB instance uses config/database.conf. compose.yaml is an alternative deployment template and is not used by the installed instance.
-The compose deployment uses port 3307 and its own named volume. Pin a validated image digest before production.
-Tests: `.venv/Scripts/python.exe tools/run_validation.py`.
-Schema draft: `.venv/Scripts/python.exe migration/schema_draft.py`.
+IRIS2 설치 폴더에서 아래 명령을 실행합니다. 처음 설치하는 경우 [유지보수 안내](코드유지보스.MD)의 작업 환경과 데이터베이스 설정을 먼저 확인합니다.
 
-The secured MariaDB business routes are enabled. Sign in with the migrated application account.
-Existing iris is preserved. Original data, PDF and JSON evidence have independent iris2 copies.
-Private database settings are config/database.conf, config/database-admin.conf and config/database-readonly.conf.
-The application config [schemas] section maps all four data stores. Restart after config changes.
-See [transition results](docs/MARIADB_TRANSITION_RESULT.md) for current status and operations.
+~~~powershell
+.\run.cmd
+~~~
 
+서버가 시작되면 브라우저에서 접속해 로그인합니다. 점검이 필요할 때는 아래 명령을 각각 실행합니다.
 
-2026-10-17: 62 original tables and 78,120 rows reconciled. Two runtime support tables bring the total to 64 across four schemas. Automated tests 57/57; authenticated GET checks 48/48; isolated restore parity passed.
-Field UAT, engineering approval and independent local LLM runtime validation remain separate acceptance items.
-Backups restore into isolated schemas for validation; promotion requires a maintenance window and explicit config updates.
-Historical SQLite-specific tests and one-off correction tools are not MariaDB runtime entry points.
+| 확인할 항목 | 명령 |
+|---|---|
+| 로컬 MariaDB 준비 상태 | `.\run.cmd -HealthCheck` |
+| 실행 중인 웹 서버와 MariaDB 상태 | `curl.exe -fsS http://127.0.0.1:4824/api/health` |
+
+## 운영 문서
+
+| 문서 | 확인할 내용 |
+|---|---|
+| [i-HMS 운영 매뉴얼](docsx/USER_MANUAL.md) | 업무 메뉴, 검사 회차 관리, 열교환기 전체 교체 이력, 접속 및 장애 확인 |
+| [시작·종료 안내](START.MD) | 서버 시작, 상태 확인, 웹 서버와 MariaDB의 정상 종료 |
+| [코드 유지보수 안내](코드유지보스.MD) | 작업 환경, 주요 코드 경로, 환경설정, Codex·Claude Code 사용 |
+| [MariaDB 자동 백업](MARIADB_BACKUP.md) | 실행 주기와 요일, 보관 개수, 자동 삭제 기준 |
+| [운영 필수 파일 및 정리](docsx/PRODUCTION_REQUIRED_FILES_AND_CLEANUP_20261117.md) | 운영에 필요한 파일과 정리 후보 |
+| [운영 DB 변경 점검](docsx/DB_CHANGE_PRODUCTION_CHECK_20261120.md) | 운영 DB 변경 전후 확인 항목 |
+
+## 개발 및 변경 관리
+
+코드 변경 전 [개발 규칙](AGENTS.md), [애플리케이션 경계](APPLICATION_BOUNDARY.md), [MariaDB 개발 계획](docsx/MARIADB_DEVELOPMENT_PLAN.md)을 읽습니다. 운영 PC와 개발 PC 간 소스 반영 절차는 [2대 PC GitHub 작업 흐름](docsx/TWO_PC_GITHUB_WORKFLOW.md)을 따릅니다.
+
+## 개발 및 운영 반영 현황 · 2026-12-09
+
+| 기능 | 현재 동작 |
+|---|---|
+| 대시보드·설비 | 공정별 설비 현황과 잔여수명, 열교환기 사양, Tube Map, 검사·튜브 상세 및 Excel을 조회합니다. 기능 검토 범위는 PE·VCM1·VCM2와 미검사 설비입니다. |
+| 검사 메뉴 | 일반 업무의 **검사**에서 연도별 검사 이력, 공정별 검사 이력과 검사계획을 엽니다. |
+| 검사 회차 관리 | **관리자 설정 → 검사 관리**에서 검사일·보고일·보고서 번호를 수정하고 이전 값으로 복원합니다. 제외한 회차와 튜브 결과는 업무 조회·계산에서 빠지며, 원본과 변경 기록은 보존됩니다. |
+| 열교환기 전체 교체 이력 | **관리자 설정 → 조직 코드·기준값**에서 전체 교체 이력을 등록·수정·삭제·복원합니다. 유효한 교체일과 횟수를 표시하고 잔여수명 계산에 교체 기준일을 반영합니다. |
+| 분석·AI | Tube Plugging, API 510, Text-to-SQL 복합 필터·Excel, AI 보고서 근거 조회 및 관리자 승인을 지원합니다. AI·ML 결과는 담당자의 검토에 사용합니다. |
+| 관리자 메뉴 | 사용자·권한, 조직 코드·기준값, 검사 관리, DB 점검·백업으로 구성됩니다. JSON 로드, PDF·OCR 검토, 품질 이슈, 데이터 입력 현황은 메뉴에서 숨겼으며 직접 경로는 기존 권한 검사를 적용합니다. |
+| 서버 운영 | 로그인과 화면 접근 이력, 사용량 표시 옵션, MariaDB 상태 점검과 자동 백업을 제공합니다. |
+
+12월 9일 검사 회차 마이그레이션과 Text-to-SQL 조회 권한을 운영 DB에 적용했습니다. 적용 후 기존 검사 건수, 대시보드 조회, 전용 계정의 뷰 조회를 확인했습니다. 다른 설치 환경에서 배포할 때는 [MariaDB 개발 계획의 배포 절차](docsx/MARIADB_DEVELOPMENT_PLAN.md#검사-회차-및-전체-교체-이력-배포)를 따릅니다.
+
+격리 MariaDB 회귀에서 Python 707건과 JavaScript 14건이 통과했습니다. PE·VCM1·VCM2 JSON 사본의 미리보기, 적재, 중복 차단, 품질 이슈 종결·재조회를 확인했습니다. 현장 PDF 판독·승인, AE-502 검사·번들 식별, API 510 공학 승인과 ML 전문가 라벨 수집은 후속 확인 대상입니다.
