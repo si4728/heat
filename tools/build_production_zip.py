@@ -11,12 +11,26 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'dist'
-NAME = 'iris2-production-20261103.zip'
+NAME = 'iris2-production.zip'
 
-GUIDE = r'''# IRIS2 운영서버 설치 안내 (2026-11-03)
+RUNTIME_TOOLS = (
+    'tools/generate_text_to_sql.py',
+    'tools/summarize_text_to_sql.py',
+    'tools/provision_text_to_sql_account.py',
+    'tools/grant_text_to_sql_tube_history.py',
+)
+DOCUMENTS = (
+    'README.md', 'AGENTS.md', 'START.MD', 'MARIADB_BACKUP.md', '코드유지보스.MD',
+    'docs/PLUGGING_UNCALCULABLE_GUIDE_20260807.md',
+    'readme/USER_MANUAL.md', 'readme/MARIADB_DEVELOPMENT_PLAN.md',
+    'readme/MARIADB_TRANSITION_RESULT.md', 'readme/DB_CHANGE_PRODUCTION_CHECK_20261120.md',
+    'readme/PRODUCTION_REQUIRED_FILES_AND_CLEANUP_20261117.md', 'readme/TWO_PC_GITHUB_WORKFLOW.md',
+)
+
+GUIDE = r'''# IRIS2 운영서버 설치 안내
 
 이 패키지는 현재 작업 폴더의 수정 사항을 포함한 Windows x64용 코드 배포본입니다.
-기준 환경: Python 3.14.6 x64, MariaDB 11.4.12, 웹 포트 4824, DB 포트 3307.
+기준 환경은 Python 3.14 x64와 MariaDB 11.4.12입니다. 웹 포트는 4824, DB 포트는 3307입니다.
 최상위 폴더 이름은 반드시 iris2로 유지하십시오. 기존 iris와 독립된 경로를 사용합니다.
 
 ## 1. Python 설치 및 패키지 설치
@@ -66,6 +80,7 @@ bind-address=127.0.0.1 및 utf8mb4를 설정하십시오. 기존 인스턴스에
 ML 계정 iris2_readonly: 네 스키마에 SELECT만 부여합니다.
 백업용 관리 계정은 별도로 만들고 실제 백업/독립 복원으로 필요한 권한을 검증합니다.
 config/*.example.conf를 해당 *.conf 이름으로 복사하고 새 DB 계정과 암호를 입력합니다.
+검사 회차·열교환기 교체 이력의 스키마와 Text-to-SQL 전용 계정은 readme/MARIADB_DEVELOPMENT_PLAN.md의 배포 절차를 따릅니다. 새 전용 계정은 tools/provision_text_to_sql_account.py --apply로 설치합니다.
 기존 비공개 config 폴더는 접근이 제한되어 복사하지 않았습니다.
 DB 환경변수나 .env 대신 config/database.conf를 읽습니다.
 관리 기능은 로컬 DB 127.0.0.1:3307 및 번들 MariaDB 클라이언트를 사용합니다.
@@ -92,7 +107,7 @@ DB가 별도로 실행되고 있어야 합니다. 로컬 번들 DB를 사용하�
 외부 접속은 서버 환경에 맞게 리버스 프록시/TLS와 방화벽을 설정하고,
 HTTPS 구성 후 hx_configuration.conf의 session_cookie_secure=true를 적용합니다.
 서버 자동 시작은 위 직접 실행 명령을 작업 스케줄러 또는 서비스 관리 도구에 등록하십시오.
-로그인/권한, VCM1·VCM2 조회, 저장, Excel, PDF, 백업 및 독립 복원을 확인한 뒤 운영 전환합니다.
+로그인과 권한, PE·VCM1·VCM2 및 미검사 설비 조회, 저장, Excel, PDF, 백업·복원을 확인한 뒤 운영 전환합니다.
 복원 후 데이터 대조와 현장 UAT/공학 승인 여부는 별도로 확인해야 합니다.
 전환 중에는 쓰기를 중지하고 최종 백업을 복원하십시오. 쓰기 재개 후 과거 DB로 단순 회귀하지 마십시오.
 
@@ -132,10 +147,10 @@ def main():
         for path in (ROOT / directory).rglob('*'):
             if path.is_file() and not {'tests', 'reference'}.intersection(path.relative_to(ROOT / directory).parts):
                 add(path)
-    for name in ['APPLICATION_BOUNDARY.md', 'compose.yaml', 'run.ps1', 'run.cmd', 'start_mariadb.ps1', 'restart_iris2.ps1', 'requirements-ml-lock.txt']:
+    for name in ('APPLICATION_BOUNDARY.md', 'compose.yaml', 'run.ps1', 'run.cmd',
+                 'start_mariadb.ps1', 'restart_iris2.ps1', 'requirements-ml-lock.txt',
+                 *RUNTIME_TOOLS, *DOCUMENTS):
         add(ROOT / name)
-    for path in (ROOT / 'docs').rglob('*.md'):
-        add(path)
     requirements = (ROOT / 'requirements-lock.txt').read_bytes()
     files['requirements.txt'] = requirements
     files['requirements-lock.txt'] = requirements
@@ -158,12 +173,12 @@ if ($LASTEXITCODE -ne 0) { throw "venv creation failed" }
 if ($LASTEXITCODE -ne 0) { throw "dependency installation failed" }
 '''
     files['DEPLOYMENT_KO.md'] = GUIDE.encode('utf-8')
-    files['README.md'] = '# IRIS2 production bundle\n\n설치 및 별도 데이터 이전: [DEPLOYMENT_KO.md](DEPLOYMENT_KO.md)\n'.encode('utf-8')
+    files['README.md'] += '\n[운영 서버 설치 및 데이터 이전](DEPLOYMENT_KO.md)\n'.encode('utf-8')
     for name, content in files.items():
         if name.endswith('.py'):
             ast.parse(content.decode('utf-8-sig'), filename=name)
     manifest = {'format': 'iris2-production-v1', 'database_included': False,
-                'python': '3.14.6', 'platform': 'Windows x64',
+                'python': '3.14', 'platform': 'Windows x64',
                 'files': {name: hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())}}
     files['manifest.json'] = json.dumps(manifest, ensure_ascii=False, indent=2).encode('utf-8')
     DEST.mkdir(exist_ok=True)
@@ -175,7 +190,9 @@ if ($LASTEXITCODE -ne 0) { throw "dependency installation failed" }
         assert archive.testzip() is None
         for name, expected in manifest['files'].items():
             assert hashlib.sha256(archive.read('iris2/' + name)).hexdigest() == expected
-        for required in ['server.py', 'app.py', 'requirements.txt', 'static/vendor/three/three.min.js', 'runtime/mariadb-11.4.12-winx64/bin/mariadb-dump.exe']:
+        for required in ('server.py', 'app.py', 'requirements.txt', 'static/vendor/three/three.min.js',
+                         'runtime/mariadb-11.4.12-winx64/bin/mariadb-dump.exe',
+                         *RUNTIME_TOOLS, *DOCUMENTS):
             assert 'iris2/' + required in archive.namelist(), required
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     target.with_suffix('.zip.sha256').write_text(digest + '  ' + NAME + '\n', encoding='ascii')
