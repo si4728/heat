@@ -1,4 +1,4 @@
-﻿# 화면·사용성 개선 적용 후 재점검 보고서
+# 화면·사용성 개선 적용 후 재점검 보고서
 
 - 점검일: 2026-11-10 (한국시간)
 - 대상: C:/access/heat/iris2 개발 소스 및 금일 이관본, VCM1·VCM2
@@ -52,13 +52,13 @@ Python은 iris2/.venv/Scripts/python.exe로 실행했다. 화면 시험은 실�
 
 ## 증거 위치
 
-- [브라우저 검사 결과](../reports/ui_usability/20261110-recheck/validation.json)
-- [소스·이관본 점검](../reports/ui_usability/20261110-recheck/source-audit.json)
-- [재점검 요약 JSON](../reports/ui_usability/20261110-recheck/summary.json)
-- [운영 현황 1440px](../reports/ui_usability/20261110-recheck/dashboard-1440.png)
-- [데이터 있는 정밀 분석 1440px](../reports/ui_usability/20261110-recheck/precision-loaded-1440.png)
-- [데이터 있는 정밀 분석 390px](../reports/ui_usability/20261110-recheck/precision-loaded-390.png)
-- [로그인 390px](../reports/ui_usability/20261110-recheck/login-390.png)
+- 브라우저 검사 결과 (??: `../reports/ui_usability/20261110-recheck/validation.json`)
+- 소스·이관본 점검 (??: `../reports/ui_usability/20261110-recheck/source-audit.json`)
+- 재점검 요약 JSON (??: `../reports/ui_usability/20261110-recheck/summary.json`)
+- 운영 현황 1440px (??: `../reports/ui_usability/20261110-recheck/dashboard-1440.png`)
+- 데이터 있는 정밀 분석 1440px (??: `../reports/ui_usability/20261110-recheck/precision-loaded-1440.png`)
+- 데이터 있는 정밀 분석 390px (??: `../reports/ui_usability/20261110-recheck/precision-loaded-390.png`)
+- 로그인 390px (??: `../reports/ui_usability/20261110-recheck/login-390.png`)
 - [이관 위치 안내](../이관/이관안내_20261110.md)
 
 ## 추가 변경: QR 관리자 전용 표시

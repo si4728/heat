@@ -22,6 +22,8 @@ IRIS2 설치 폴더에서 아래 명령을 실행합니다. 처음 설치하는 
 | 문서 | 확인할 내용 |
 |---|---|
 | [i-HMS 운영 매뉴얼](readme/USER_MANUAL.md) | 업무 메뉴, 검사 회차 관리, 열교환기 전체 교체 이력, 접속 및 장애 확인 |
+| [2026-12-11 인계 체크리스트](readme/HANDOVER_CHECKLIST_20261211.md) | 코드·배포, 운영 접속, 기능 회귀, 백업·복구 점검 결과 |
+| [데이터 적재 후속 검토](DATA_IMPORT_FOLLOWUP.md) | JSON 적재·중복 차단과 PDF·OCR·품질 확인 범위 |
 | [시작·종료 안내](START.MD) | 서버 시작, 상태 확인, 웹 서버와 MariaDB의 정상 종료 |
 | [코드 유지보수 안내](코드유지보스.MD) | 작업 환경, 주요 코드 경로, 환경설정, Codex·Claude Code 사용 |
 | [MariaDB 자동 백업](MARIADB_BACKUP.md) | 실행 주기와 요일, 보관 개수, 자동 삭제 기준 |
